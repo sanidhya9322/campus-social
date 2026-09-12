@@ -39,6 +39,15 @@ async function loadStats() {
 }
 loadStats();
 
+// Date generator to match dashboard.js format exactly
+function getTodayDateString() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}_${mm}_${dd}`;
+}
+
 // 2. Update Poll
 document.getElementById('update-poll-btn').addEventListener('click', async () => {
     const q = document.getElementById('poll-question').value;
@@ -47,17 +56,21 @@ document.getElementById('update-poll-btn').addEventListener('click', async () =>
 
     if (!q || !a || !b) return alert("Fill all poll fields!");
 
-    await setDoc(doc(db, "polls", "daily_poll"), {
+    const todayString = getTodayDateString();
+    
+    // 🔴 BUG FIX: Saving to the exact dynamic ID that dashboard reads
+    await setDoc(doc(db, "polls", `poll_${todayString}`), {
         question: q,
         optionA: a,
         optionB: b,
         votesA: 0,
         votesB: 0,
+        votedUsers: [], // Empty array required to prevent dashboard errors
         updatedAt: new Date()
     });
-    alert("✅ Poll Updated Globally!");
+    
+    alert("✅ Poll Updated Globally for Today!");
 });
-
 // 3. Update Notice
 document.getElementById('update-notice-btn').addEventListener('click', async () => {
     const text = document.getElementById('notice-text').value;
