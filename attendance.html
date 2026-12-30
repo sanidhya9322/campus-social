@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance & Bunk Calculator | Campus Social</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="icon" type="image/png" href="/icons/favicon.png">
+    <style>
+        :root {
+            --at-primary: #2563eb;
+            --at-primary-dark: #1d4ed8;
+            --at-bg: #f8fafc;
+            --at-card: #ffffff;
+            --at-border: #e2e8f0;
+            --at-text: #0f172a;
+            --at-muted: #64748b;
+            --at-safe: #16a34a;
+            --at-safe-bg: #dcfce7;
+            --at-warn: #d97706;
+            --at-warn-bg: #fef3c7;
+            --at-danger: #dc2626;
+            --at-danger-bg: #fee2e2;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--at-bg);
+            color: var(--at-text);
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .at-header {
+            background: var(--at-card);
+            border-bottom: 1px solid var(--at-border);
+            padding: 14px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            gap: 12px;
+        }
+
+        .at-brand h2 {
+            margin: 0;
+            color: var(--at-primary);
+            font-size: 20px;
+            white-space: nowrap;
+        }
+
+        .at-nav-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .at-btn {
+            padding: 9px 14px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+        }
+
+        .at-btn:active { transform: scale(0.97); }
+        .at-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .at-btn-primary {
+            background: var(--at-primary);
+            color: #fff;
+        }
+        .at-btn-primary:hover:not(:disabled) { background: var(--at-primary-dark); }
+
+        .at-btn-outline {
+            background: #fff;
+            color: var(--at-text);
+            border: 1px solid var(--at-border);
+        }
+        .at-btn-outline:hover:not(:disabled) { background: #f1f5f9; }
+
+        .at-container {
+            max-width: 1080px;
+            margin: 22px auto;
+            padding: 0 16px 72px;
+        }
+
+        /* Overview Banner */
+        .at-overview {
+            background: linear-gradient(135deg, #0f172a, #1e3a8a);
+            color: #fff;
+            border-radius: 16px;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 22px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .at-ring-wrap {
+            position: relative;
+            width: 112px;
+            height: 112px;
+            flex-shrink: 0;
+        }
+
+        .at-ring-svg {
+            width: 112px;
+            height: 112px;
+            transform: rotate(-90deg);
+        }
+
+        .at-ring-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.16);
+            stroke-width: 10;
+        }
+
+        .at-ring-fg {
+            fill: none;
+            stroke: #38bdf8;
+            stroke-width: 10;
+            stroke-linecap: round;
+            stroke-dasharray: 289.03;
+            stroke-dashoffset: 289.03;
+            transition: stroke-dashoffset 0.4s ease, stroke 0.3s ease;
+        }
+
+        .at-ring-label {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .at-ring-pct {
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .at-ring-sub {
+            font-size: 11px;
+            opacity: 0.8;
+        }
+
+        .at-overview-info h1 {
+            margin: 0 0 6px;
+            font-size: 22px;
+        }
+
+        .at-overview-verdict {
+            margin: 0 0 12px;
+            font-size: 14px;
+            line-height: 1.45;
+            opacity: 0.94;
+        }
+
+        .at-overview-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 12px;
+        }
+
+        .at-meta-pill {
+            background: rgba(255, 255, 255, 0.13);
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-weight: 600;
+        }
+
+        .at-overview-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 170px;
+        }
+
+        .at-target-box {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+
+        .at-target-box label {
+            display: block;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            opacity: 0.85;
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+
+        .at-target-select {
+            width: 100%;
+            padding: 7px 10px;
+            border-radius: 6px;
+            border: none;
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+            background: #fff;
+            font-family: inherit;
+        }
+
+        /* Toolbar */
+        .at-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .at-toolbar-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        /* Subject Cards Grid */
+        .at-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .at-card {
+            background: var(--at-card);
+            border: 1px solid var(--at-border);
+            border-radius: 14px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .at-card:hover {
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        }
+
+        .at-card.status-safe { border-top: 4px solid var(--at-safe); }
+        .at-card.status-warn { border-top: 4px solid var(--at-warn); }
+        .at-card.status-danger { border-top: 4px solid var(--at-danger); }
+        .at-card.status-empty { border-top: 4px solid #94a3b8; }
+
+        .at-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .at-card-title {
+            margin: 0;
+            font-size: 17px;
+            line-height: 1.3;
+            word-break: break-word;
+        }
+
+        .at-card-type {
+            display: inline-block;
+            margin-top: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
+            text-transform: uppercase;
+        }
+
+        .at-pct-badge {
+            font-size: 18px;
+            font-weight: 800;
+            padding: 5px 10px;
+            border-radius: 10px;
+            white-space: nowrap;
+        }
+
+        .pct-safe { background: var(--at-safe-bg); color: var(--at-safe); }
+        .pct-warn { background: var(--at-warn-bg); color: var(--at-warn); }
+        .pct-danger { background: var(--at-danger-bg); color: var(--at-danger); }
+        .pct-empty { background: #f1f5f9; color: #64748b; }
+
+        .at-progress-track {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .at-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.25s ease;
+        }
+
+        .fill-safe { background: var(--at-safe); }
+        .fill-warn { background: var(--at-warn); }
+        .fill-danger { background: var(--at-danger); }
+        .fill-empty { background: #94a3b8; }
+
+        .at-stats-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--at-muted);
+            font-weight: 600;
+        }
+
+        .at-verdict-box {
+            font-size: 13px;
+            font-weight: 600;
+            padding: 9px 11px;
+            border-radius: 8px;
+            line-height: 1.4;
+        }
+
+        .verdict-safe { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+        .verdict-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+        .verdict-danger { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+        .verdict-empty { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
+
+        .at-log-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .at-log-btn {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .at-log-btn:active { transform: scale(0.97); }
+
+        .btn-present {
+            background: #16a34a;
+            color: #fff;
+        }
+        .btn-present:hover { filter: brightness(0.93); }
+
+        .btn-absent {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+        }
+        .btn-absent:hover { background: #fecaca; }
+
+        .at-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 10px;
+        }
+
+        .at-icon-btn {
+            background: none;
+            border: none;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 5px;
+            font-family: inherit;
+        }
+        .at-icon-btn:hover { background: #f1f5f9; }
+
+        /* What-If Bunk Simulator */
+        .at-sim-card {
+            background: var(--at-card);
+            border: 1px solid var(--at-border);
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .at-sim-card h3 {
+            margin: 0 0 4px;
+            font-size: 17px;
+        }
+
+        .at-sim-sub {
+            margin: 0 0 16px;
+            font-size: 13px;
+            color: var(--at-muted);
+        }
+
+        .at-sim-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .at-input, .at-select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--at-border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fff;
+            color: var(--at-text);
+            font-family: inherit;
+        }
+
+        .at-input:focus, .at-select:focus {
+            outline: none;
+            border-color: var(--at-primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .at-sim-result {
+            background: #f8fafc;
+            border: 1px solid var(--at-border);
+            border-radius: 10px;
+            padding: 14px 16px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* Backup Footer Bar */
+        .at-utility-bar {
+            background: var(--at-card);
+            border: 1px solid var(--at-border);
+            border-radius: 12px;
+            padding: 14px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 13px;
+            color: var(--at-muted);
+        }
+
+        .at-empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 44px 20px;
+            background: #fff;
+            border: 1px dashed var(--at-border);
+            border-radius: 14px;
+            color: var(--at-muted);
+        }
+
+        /* Modal */
+        .at-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .at-modal-overlay.open { display: flex; }
+
+        .at-modal {
+            background: #fff;
+            width: 100%;
+            max-width: 460px;
+            border-radius: 14px;
+            padding: 22px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+        }
+
+        .at-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .at-modal-header h3 { margin: 0; font-size: 18px; }
+
+        .at-form-group { margin-bottom: 14px; }
+        .at-form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #334155;
+        }
+
+        .at-form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .at-form-error {
+            display: none;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+        .at-form-error.visible { display: block; }
+
+        /* Toast */
+        .at-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #0f172a;
+            color: #fff;
+            padding: 11px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 2000;
+            max-width: calc(100vw - 32px);
+            text-align: center;
+        }
+        .at-toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .at-toast.toast-success { background: var(--at-safe); }
+        .at-toast.toast-error { background: var(--at-danger); }
+
+        @media (max-width: 720px) {
+            .at-overview {
+                grid-template-columns: 1fr;
+                text-align: center;
+                justify-items: center;
+            }
+            .at-overview-meta { justify-content: center; }
+            .at-overview-controls { width: 100%; }
+            .at-header { padding: 12px 14px; }
+        }
+
+        @media (max-width: 480px) {
+            .at-form-row { grid-template-columns: 1fr; }
+            .at-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="at-header">
+        <div class="at-brand">
+            <h2>📊 Bunk Calculator</h2>
+        </div>
+        <div class="at-nav-actions">
+            <button type="button" class="at-btn at-btn-outline" onclick="window.location.href='dashboard.html'">← Feed</button>
+            <button type="button" class="at-btn at-btn-outline" onclick="window.location.href='notes.html'">📚 Notes</button>
+            <button type="button" id="open-add-subject-btn" class="at-btn at-btn-primary">+ Add Subject</button>
+        </div>
+    </header>
+
+    <main class="at-container">
+        <!-- Overall Summary Dashboard -->
+        <section class="at-overview" aria-label="Overall attendance summary">
+            <div class="at-ring-wrap">
+                <svg class="at-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="at-ring-bg" cx="50" cy="50" r="46"></circle>
+                    <circle id="overall-ring-fg" class="at-ring-fg" cx="50" cy="50" r="46"></circle>
+                </svg>
+                <div class="at-ring-label">
+                    <span id="overall-pct" class="at-ring-pct">0%</span>
+                    <span class="at-ring-sub">Overall</span>
+                </div>
+            </div>
+
+            <div class="at-overview-info">
+                <h1>Attendance & Safe Bunk Tracker</h1>
+                <p id="overall-verdict" class="at-overview-verdict">Add your subjects below to track daily attendance and see how many lectures you can safely bunk.</p>
+                <div class="at-overview-meta">
+                    <span id="overall-attended-pill" class="at-meta-pill">Attended: 0 / 0</span>
+                    <span id="overall-missed-pill" class="at-meta-pill">Missed: 0</span>
+                    <span id="overall-subjects-pill" class="at-meta-pill">Subjects: 0</span>
+                </div>
+            </div>
+
+            <div class="at-overview-controls">
+                <div class="at-target-box">
+                    <label for="target-pct-select">Minimum Target</label>
+                    <select id="target-pct-select" class="at-target-select">
+                        <option value="65">65% Target</option>
+                        <option value="70">70% Target</option>
+                        <option value="75" selected>75% (Standard)</option>
+                        <option value="80">80% (Strict)</option>
+                        <option value="85">85% Target</option>
+                        <option value="90">90% Target</option>
+                    </select>
+                </div>
+                <button type="button" id="share-status-btn" class="at-btn" style="background: #fff; color: #0f172a;">
+                    📤 Share Status
+                </button>
+            </div>
+        </section>
+
+        <!-- Action Toolbar -->
+        <div class="at-toolbar">
+            <div class="at-toolbar-group">
+                <button type="button" id="undo-btn" class="at-btn at-btn-outline" disabled>↩️ Undo Last Tap</button>
+                <button type="button" id="load-preset-btn" class="at-btn at-btn-outline">⚡ Quick Add Engineering Sem</button>
+            </div>
+            <div class="at-toolbar-group">
+                <select id="sort-subjects" class="at-select" style="width: auto; padding: 8px 12px; font-size: 13px;" aria-label="Sort subjects">
+                    <option value="default">Sort: Added Order</option>
+                    <option value="lowest">Sort: Lowest % First (Risk)</option>
+                    <option value="highest">Sort: Highest % First</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Subjects Grid -->
+        <section id="subjects-grid" class="at-grid" aria-label="Subject attendance cards"></section>
+
+        <!-- What-If Mass Bunk / Holiday Simulator -->
+        <section class="at-sim-card" aria-label="What-If Bunk Simulator">
+            <h3>🧮 "What-If" Mass Bunk & Holiday Simulator</h3>
+            <p class="at-sim-sub">Preview what happens to your attendance before skipping a class or taking a 3-day trip (does not modify saved counts).</p>
+
+            <div class="at-sim-grid">
+                <div>
+                    <label for="sim-subject" style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">Select Subject</label>
+                    <select id="sim-subject" class="at-select"></select>
+                </div>
+                <div>
+                    <label for="sim-attend" style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">Plan to Attend Next</label>
+                    <input type="number" id="sim-attend" class="at-input" value="0" min="0" max="200">
+                </div>
+                <div>
+                    <label for="sim-bunk" style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">Plan to Bunk Next</label>
+                    <input type="number" id="sim-bunk" class="at-input" value="2" min="0" max="200">
+                </div>
+            </div>
+
+            <div id="sim-result" class="at-sim-result">
+                Add at least one subject above to run the simulator.
+            </div>
+        </section>
+
+        <!-- Local Storage Backup & Reset Bar -->
+        <section class="at-utility-bar">
+            <span>💾 Saved automatically on this device (works 100% offline in classrooms).</span>
+            <div class="at-toolbar-group">
+                <button type="button" id="export-btn" class="at-btn at-btn-outline" style="padding: 6px 11px; font-size: 12px;">⬇️ Backup JSON</button>
+                <button type="button" id="import-btn" class="at-btn at-btn-outline" style="padding: 6px 11px; font-size: 12px;">⬆️ Restore Backup</button>
+                <input type="file" id="import-file-input" accept="application/json,.json" style="display: none;">
+                <button type="button" id="reset-all-btn" class="at-btn at-btn-outline" style="padding: 6px 11px; font-size: 12px; color: #dc2626; border-color: #fecaca;">🗑️ Reset Semester</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Add / Edit Subject Modal -->
+    <div id="subject-modal" class="at-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="subject-modal-title">
+        <div class="at-modal">
+            <div class="at-modal-header">
+                <h3 id="subject-modal-title">➕ Add Subject</h3>
+                <button type="button" id="close-subject-modal-btn" class="at-icon-btn" aria-label="Close dialog" style="font-size: 20px; color: #64748b;">✕</button>
+            </div>
+
+            <form id="subject-form" novalidate>
+                <input type="hidden" id="edit-subject-id">
+
+                <div class="at-form-group">
+                    <label for="sub-name">Subject Name *</label>
+                    <input type="text" id="sub-name" class="at-input" placeholder="e.g., Engineering Maths-2 / DSA / Physics Lab" maxlength="60">
+                </div>
+
+                <div class="at-form-group">
+                    <label for="sub-type">Class Type</label>
+                    <select id="sub-type" class="at-select">
+                        <option value="Theory">Theory Lecture</option>
+                        <option value="Practical">Practical / Lab</option>
+                        <option value="Tutorial">Tutorial</option>
+                    </select>
+                </div>
+
+                <div class="at-form-row">
+                    <div class="at-form-group">
+                        <label for="sub-attended">Classes Attended So Far</label>
+                        <input type="number" id="sub-attended" class="at-input" value="0" min="0" max="500">
+                    </div>
+
+                    <div class="at-form-group">
+                        <label for="sub-total">Total Classes Conducted</label>
+                        <input type="number" id="sub-total" class="at-input" value="0" min="0" max="500">
+                    </div>
+                </div>
+
+                <div id="subject-form-error" class="at-form-error" role="alert"></div>
+
+                <button type="submit" id="save-subject-btn" class="at-btn at-btn-primary" style="width: 100%; padding: 11px;">
+                    Save Subject
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div id="at-toast" class="at-toast" role="status" aria-live="polite"></div>
+
+    <script src="attendance.js"></script>
+    <script src="pwa-engine.js"></script>
+</body>
+</html>

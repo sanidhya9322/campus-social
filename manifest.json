@@ -1,24 +1,63 @@
 {
-  "name": "Campus Social",
-  "short_name": "Campus",
-  "description": "Your exclusive campus network for trending discussions, marketplace, and events.",
+  "id": "/",
+  "name": "Campus Social — Notes, Rooms & Bunk Calculator",
+  "short_name": "CampusSocial",
+  "description": "Student super-app for verified college Notes & PYQs, broker-free Rooms/PG/Mess Finder, offline Attendance & Bunk Calculator, and campus discussions.",
   "start_url": "/dashboard.html",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#f0f2f5",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#f8fafc",
   "theme_color": "#2563eb",
   "orientation": "portrait-primary",
+  "categories": ["education", "social", "utilities"],
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Bunk Calculator",
+      "short_name": "Attendance",
+      "description": "Track attendance & safe bunks offline",
+      "url": "/attendance.html",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Academic Hub (Notes & PYQs)",
+      "short_name": "Notes",
+      "description": "Download verified notes, PYQs & viva questions",
+      "url": "/notes.html",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Rooms, PG & Mess Finder",
+      "short_name": "Rooms",
+      "description": "Find broker-free student housing and mess",
+      "url": "/rooms.html",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     }
   ]
 }

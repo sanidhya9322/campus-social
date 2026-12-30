@@ -4,31 +4,234 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Campus Social | Home</title>
+    <meta name="description" content="Student super-app for verified Notes & PYQs, broker-free Rooms/PG/Mess Finder, offline Bunk Calculator, and campus discussions.">
+    <meta name="theme-color" content="#2563eb">
     <link rel="stylesheet" href="dashboard.css">
-    
-    <!-- Browser Tab Favicon -->
+
+    <!-- Browser Tab Favicon & PWA Meta -->
     <link rel="icon" type="image/png" href="/icons/favicon.png">
-    <!-- iPhone/iPad App Icon Support -->
     <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
-    <link rel="manifest" href="manifest.json">
+    <link rel="manifest" href="/manifest.json">
+
+    <style>
+        /* Quick Utility Hub (Top of Feed — Mobile & Desktop) */
+        .cs-quick-hub {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .cs-quick-card {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+            padding: 12px 14px;
+            background: #ffffff;
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text-main, #0f172a);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+            box-sizing: border-box;
+        }
+
+        .cs-quick-card:hover {
+            transform: translateY(-2px);
+            border-color: #93c5fd;
+            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.08);
+        }
+
+        .cs-quick-icon {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .cs-quick-title {
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+
+        .cs-quick-sub {
+            font-size: 11px;
+            color: var(--text-muted, #64748b);
+            line-height: 1.3;
+        }
+
+        .cs-pill-new {
+            font-size: 10px;
+            font-weight: 700;
+            background: #dbeafe;
+            color: #1d4ed8;
+            padding: 2px 6px;
+            border-radius: 999px;
+            margin-left: auto;
+        }
+
+        .sidebar ul li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cs-nav-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Mobile Bottom Navigation (Hidden on Desktop) */
+        .cs-bottom-nav {
+            display: none;
+        }
+
+        /* Mobile "More" Bottom Sheet Drawer */
+        .cs-drawer-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 1200;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        .cs-drawer-overlay.open {
+            display: flex;
+        }
+
+        .cs-drawer {
+            background: #ffffff;
+            width: 100%;
+            max-width: 520px;
+            border-radius: 18px 18px 0 0;
+            padding: 18px 18px 26px;
+            box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18);
+            box-sizing: border-box;
+        }
+
+        .cs-drawer-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .cs-drawer-head h3 {
+            margin: 0;
+            font-size: 16px;
+            color: #0f172a;
+        }
+
+        .cs-drawer-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .cs-drawer-link {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f8fafc;
+            color: #0f172a;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .cs-drawer-link:active {
+            background: #eff6ff;
+            border-color: #93c5fd;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding-bottom: 72px;
+            }
+
+            .cs-quick-hub {
+                gap: 8px;
+            }
+
+            .cs-quick-card {
+                padding: 10px;
+                align-items: center;
+                text-align: center;
+            }
+
+            .cs-quick-sub {
+                display: none;
+            }
+
+            .cs-bottom-nav {
+                display: grid;
+                grid-template-columns: repeat(5, 1fr);
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                background: #ffffff;
+                border-top: 1px solid #e2e8f0;
+                padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+                z-index: 1000;
+                box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+            }
+
+            .cs-bnav-item {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                text-decoration: none;
+                background: none;
+                border: none;
+                color: #64748b;
+                font-size: 11px;
+                font-weight: 600;
+                padding: 4px 2px;
+                cursor: pointer;
+                font-family: inherit;
+            }
+
+            .cs-bnav-item span:first-child {
+                font-size: 19px;
+                line-height: 1.1;
+            }
+
+            .cs-bnav-item.active {
+                color: var(--primary, #2563eb);
+            }
+        }
+    </style>
 </head>
 <body>
     <nav class="navbar">
         <h2>Campus Social 🚀</h2>
-        <button id="logout-btn" type="button">Logout</button>
+        <div class="cs-nav-right">
+            <button id="admin-panel-btn" type="button" onclick="window.location.href='admin.html'" style="display: none; background: #1e293b; color: #ffffff;">🛡️ Admin</button>
+            <button id="logout-btn" type="button">Logout</button>
+        </div>
     </nav>
 
     <div class="container">
-        
-        <!-- 1. LEFT COLUMN: Universal Sidebar Navigation -->
+
+        <!-- 1. LEFT COLUMN: Universal Sidebar Navigation (High-Utility Features First) -->
         <aside class="sidebar">
             <ul>
                 <li onclick="window.location.href='dashboard.html'" style="color: var(--primary); background: var(--bg-color);">🏠 Home</li>
+                <li onclick="window.location.href='notes.html'">📚 Notes & PYQs <span class="cs-pill-new">HOT</span></li>
+                <li onclick="window.location.href='rooms.html'">🛏️ Rooms, PG & Mess <span class="cs-pill-new">NEW</span></li>
+                <li onclick="window.location.href='attendance.html'">📊 Bunk Calculator</li>
                 <li onclick="window.location.href='trending.html'">🔥 Trending</li>
                 <li onclick="window.location.href='clubs.html'">👥 Clubs & Communities</li>
-                <li onclick="window.location.href='notes.html'">📚 Notes & PYQs</li>
                 <li onclick="window.location.href='marketplace.html'">🛒 Marketplace</li>
-                <li onclick="window.location.href='rooms.html'">🏠 Rooms, PG & Mess</li>
                 <li onclick="window.location.href='events.html'">📅 Campus Events</li>
                 <li onclick="window.location.href='match.html'">🎲 Daily Match</li>
                 <li onclick="window.location.href='gigs.html'">💼 Campus Gigs</li>
@@ -38,7 +241,26 @@
 
         <!-- 2. MIDDLE COLUMN: Main Feed -->
         <main class="feed">
-            
+
+            <!-- Quick Access Student Super-App Hub -->
+            <section class="cs-quick-hub" aria-label="Quick student utilities">
+                <a href="notes.html" class="cs-quick-card">
+                    <span class="cs-quick-icon">📚</span>
+                    <span class="cs-quick-title">Notes & PYQs</span>
+                    <span class="cs-quick-sub">Exam PDFs & Viva</span>
+                </a>
+                <a href="rooms.html" class="cs-quick-card">
+                    <span class="cs-quick-icon">🛏️</span>
+                    <span class="cs-quick-title">Rooms & Mess</span>
+                    <span class="cs-quick-sub">Zero-brokerage PGs</span>
+                </a>
+                <a href="attendance.html" class="cs-quick-card">
+                    <span class="cs-quick-icon">📊</span>
+                    <span class="cs-quick-title">Bunk Calc</span>
+                    <span class="cs-quick-sub">75% offline tracker</span>
+                </a>
+            </section>
+
             <!-- Create Post Form -->
             <section class="create-post modern-card">
                 <form id="create-post-form">
@@ -49,23 +271,23 @@
 
             <!-- Firebase Dynamic Feed Container -->
             <section id="live-posts" aria-live="polite"></section>
-            
+
         </main>
 
         <!-- 3. RIGHT COLUMN: Widgets & Discovery -->
         <aside class="right-sidebar">
-            
+
             <!-- Daily Poll Widget -->
             <div class="poll-container widget modern-card" style="border-left: 5px solid #e11d48;">
                 <h3 style="margin-top: 0; color: #e11d48;">📊 Today's Poll</h3>
                 <h4 id="poll-question" style="margin-bottom: 15px; font-weight: 600;">Loading today's question...</h4>
-                
+
                 <div style="display: flex; flex-direction: column; gap: 10px;">
-                    <button id="vote-a-btn" style="background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border); display: flex; justify-content: space-between; padding: 12px; border-radius: var(--radius-md);">
+                    <button type="button" id="vote-a-btn" style="background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border); display: flex; justify-content: space-between; padding: 12px; border-radius: var(--radius-md);">
                         <span id="option-a-text">Loading...</span> <span id="count-a" style="font-weight: 600; color: var(--primary);">0</span>
                     </button>
-                    
-                    <button id="vote-b-btn" style="background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border); display: flex; justify-content: space-between; padding: 12px; border-radius: var(--radius-md);">
+
+                    <button type="button" id="vote-b-btn" style="background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border); display: flex; justify-content: space-between; padding: 12px; border-radius: var(--radius-md);">
                         <span id="option-b-text">Loading...</span> <span id="count-b" style="font-weight: 600; color: var(--primary);">0</span>
                     </button>
                 </div>
@@ -75,12 +297,74 @@
             <!-- Campus Notice Widget -->
             <div class="widget modern-card">
                 <h3 style="margin-top: 0; color: var(--primary);">📢 Campus Updates</h3>
-                <p style="font-size: 14px; color: var(--text-muted); line-height: 1.6;">Don't forget! The final project submission for 1st-year students is approaching soon. Check your emails.</p>
+                <p id="global-notice-text" style="font-size: 14px; color: var(--text-muted); line-height: 1.6;">Loading latest campus updates...</p>
             </div>
 
         </aside>
-        
+
     </div>
+
+    <!-- Mobile Sticky Bottom Navigation -->
+    <nav class="cs-bottom-nav" aria-label="Mobile quick navigation">
+        <a href="dashboard.html" class="cs-bnav-item active">
+            <span>🏠</span>
+            <span>Home</span>
+        </a>
+        <a href="notes.html" class="cs-bnav-item">
+            <span>📚</span>
+            <span>Notes</span>
+        </a>
+        <a href="rooms.html" class="cs-bnav-item">
+            <span>🛏️</span>
+            <span>Rooms</span>
+        </a>
+        <a href="attendance.html" class="cs-bnav-item">
+            <span>📊</span>
+            <span>Bunk</span>
+        </a>
+        <button type="button" id="cs-more-btn" class="cs-bnav-item" aria-label="More campus pages">
+            <span>☰</span>
+            <span>More</span>
+        </button>
+    </nav>
+
+    <!-- Mobile "More" Drawer -->
+    <div id="cs-more-drawer" class="cs-drawer-overlay" role="dialog" aria-modal="true" aria-label="More pages">
+        <div class="cs-drawer">
+            <div class="cs-drawer-head">
+                <h3>Explore Campus Social</h3>
+                <button type="button" id="cs-drawer-close" style="background: none; border: none; font-size: 20px; color: #64748b; cursor: pointer; padding: 4px 8px;">✕</button>
+            </div>
+            <div class="cs-drawer-grid">
+                <a href="trending.html" class="cs-drawer-link">🔥 Trending</a>
+                <a href="clubs.html" class="cs-drawer-link">👥 Clubs</a>
+                <a href="marketplace.html" class="cs-drawer-link">🛒 Marketplace</a>
+                <a href="events.html" class="cs-drawer-link">📅 Events</a>
+                <a href="match.html" class="cs-drawer-link">🎲 Daily Match</a>
+                <a href="gigs.html" class="cs-drawer-link">💼 Campus Gigs</a>
+                <a href="myprofile.html" class="cs-drawer-link">👤 My Profile</a>
+                <a href="notes.html" class="cs-drawer-link">📚 Academic Hub</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const moreBtn = document.getElementById("cs-more-btn");
+            const drawer = document.getElementById("cs-more-drawer");
+            const closeBtn = document.getElementById("cs-drawer-close");
+            if (!moreBtn || !drawer || !closeBtn) return;
+
+            moreBtn.addEventListener("click", () => drawer.classList.add("open"));
+            closeBtn.addEventListener("click", () => drawer.classList.remove("open"));
+            drawer.addEventListener("click", (e) => {
+                if (e.target === drawer) drawer.classList.remove("open");
+            });
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape") drawer.classList.remove("open");
+            });
+        })();
+    </script>
 
     <!-- Application Script -->
     <script type="module" src="dashboard.js"></script>
