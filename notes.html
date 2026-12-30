@@ -14,6 +14,12 @@
             --ah-border: #e2e8f0;
             --ah-text: #0f172a;
             --ah-muted: #64748b;
+            --ah-danger: #dc2626;
+            --ah-success: #16a34a;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
         }
 
         body {
@@ -33,11 +39,6 @@
             position: sticky;
             top: 0;
             z-index: 50;
-        }
-
-        .ah-brand {
-            display: flex;
-            align-items: center;
             gap: 12px;
         }
 
@@ -45,12 +46,14 @@
             margin: 0;
             color: var(--ah-primary);
             font-size: 20px;
+            white-space: nowrap;
         }
 
         .ah-nav-actions {
             display: flex;
             gap: 10px;
             align-items: center;
+            flex-wrap: wrap;
         }
 
         .ah-btn {
@@ -60,28 +63,30 @@
             font-weight: 600;
             font-size: 14px;
             cursor: pointer;
-            transition: background 0.2s ease, transform 0.1s ease;
+            font-family: inherit;
+            transition: background 0.2s ease, transform 0.1s ease, opacity 0.2s ease;
         }
 
         .ah-btn:active { transform: scale(0.98); }
+        .ah-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
         .ah-btn-primary {
             background: var(--ah-primary);
             color: #fff;
         }
-        .ah-btn-primary:hover { background: var(--ah-primary-dark); }
+        .ah-btn-primary:hover:not(:disabled) { background: var(--ah-primary-dark); }
 
         .ah-btn-outline {
             background: transparent;
             color: var(--ah-text);
             border: 1px solid var(--ah-border);
         }
-        .ah-btn-outline:hover { background: #f1f5f9; }
+        .ah-btn-outline:hover:not(:disabled) { background: #f1f5f9; }
 
         .ah-container {
             max-width: 1120px;
             margin: 24px auto;
-            padding: 0 16px 60px;
+            padding: 0 16px 64px;
         }
 
         .ah-hero {
@@ -98,7 +103,7 @@
         }
 
         .ah-hero h1 { margin: 0 0 6px; font-size: 24px; }
-        .ah-hero p { margin: 0; opacity: 0.92; font-size: 14px; }
+        .ah-hero p { margin: 0; opacity: 0.92; font-size: 14px; line-height: 1.5; }
 
         .ah-filters {
             background: var(--ah-card);
@@ -119,7 +124,14 @@
             font-size: 14px;
             background: #fff;
             color: var(--ah-text);
-            box-sizing: border-box;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .ah-input:focus, .ah-select:focus {
+            border-color: var(--ah-primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
         }
 
         .ah-search-wrap {
@@ -152,11 +164,12 @@
             flex-direction: column;
             justify-content: space-between;
             gap: 12px;
-            transition: box-shadow 0.2s ease;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
         }
 
         .ah-card:hover {
             box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+            border-color: #cbd5e1;
         }
 
         .ah-badges {
@@ -179,12 +192,14 @@
         .badge-practicals { background: #dcfce7; color: #15803d; }
         .badge-assignments { background: #f3e8ff; color: #7e22ce; }
         .badge-meta { background: #f1f5f9; color: #475569; }
+        .badge-pdf { background: #fee2e2; color: #b91c1c; }
 
         .ah-card-title {
-            margin: 0;
+            margin: 10px 0 0;
             font-size: 17px;
             color: var(--ah-text);
             line-height: 1.35;
+            word-break: break-word;
         }
 
         .ah-card-subject {
@@ -199,6 +214,7 @@
             font-size: 13px;
             color: var(--ah-muted);
             line-height: 1.45;
+            word-break: break-word;
         }
 
         .ah-card-footer {
@@ -212,6 +228,10 @@
         .ah-uploader {
             font-size: 12px;
             color: var(--ah-muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
         }
 
         .ah-card-actions {
@@ -224,8 +244,9 @@
 
         .ah-action-left {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             align-items: center;
+            flex-wrap: wrap;
         }
 
         .ah-upvote-btn {
@@ -237,6 +258,7 @@
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: inherit;
         }
 
         .ah-upvote-btn.upvoted {
@@ -244,6 +266,8 @@
             color: var(--ah-primary);
             border-color: #93c5fd;
         }
+
+        .ah-upvote-btn:disabled { opacity: 0.6; cursor: wait; }
 
         .ah-open-link {
             text-decoration: none;
@@ -253,6 +277,7 @@
             border-radius: 6px;
             font-size: 13px;
             font-weight: 600;
+            white-space: nowrap;
         }
         .ah-open-link:hover { background: var(--ah-primary-dark); }
 
@@ -263,31 +288,33 @@
             font-size: 12px;
             font-weight: 600;
             padding: 4px 6px;
+            font-family: inherit;
+            border-radius: 4px;
         }
+        .ah-icon-btn:hover { background: #f1f5f9; }
 
         /* Modal Styles */
         .ah-modal-overlay {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.55);
+            background: rgba(15, 23, 42, 0.58);
             z-index: 1000;
             justify-content: center;
             align-items: center;
             padding: 16px;
         }
-
         .ah-modal-overlay.open { display: flex; }
 
         .ah-modal {
             background: #fff;
             width: 100%;
-            max-width: 520px;
+            max-width: 540px;
             border-radius: 14px;
             padding: 24px;
-            max-height: 90vh;
+            max-height: 92vh;
             overflow-y: auto;
-            box-sizing: border-box;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
         }
 
         .ah-modal-header {
@@ -299,9 +326,7 @@
 
         .ah-modal-header h3 { margin: 0; font-size: 18px; }
 
-        .ah-form-group {
-            margin-bottom: 14px;
-        }
+        .ah-form-group { margin-bottom: 14px; }
 
         .ah-form-group label {
             display: block;
@@ -320,7 +345,162 @@
         .ah-helper-text {
             font-size: 12px;
             color: var(--ah-muted);
-            margin-top: 4px;
+            margin-top: 6px;
+            line-height: 1.4;
+        }
+
+        /* Hybrid Upload Tabs */
+        .ah-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 10px;
+            margin-bottom: 14px;
+        }
+
+        .ah-tab-btn {
+            border: none;
+            background: transparent;
+            padding: 9px 10px;
+            border-radius: 7px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .ah-tab-btn.active {
+            background: #fff;
+            color: var(--ah-primary);
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+        }
+
+        .ah-tab-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+
+        .ah-tab-panel { display: none; }
+        .ah-tab-panel.active { display: block; }
+
+        /* Drop Zone */
+        .ah-drop-zone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 10px;
+            padding: 22px 16px;
+            text-align: center;
+            cursor: pointer;
+            background: #f8fafc;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .ah-drop-zone:hover, .ah-drop-zone.drag-over {
+            border-color: var(--ah-primary);
+            background: #eff6ff;
+        }
+
+        .ah-drop-zone input[type="file"] {
+            display: none;
+        }
+
+        .ah-drop-icon {
+            font-size: 28px;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .ah-drop-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--ah-text);
+            margin: 0 0 4px;
+        }
+
+        .ah-drop-sub {
+            font-size: 12px;
+            color: var(--ah-muted);
+            margin: 0;
+        }
+
+        /* Selected File Preview */
+        .ah-file-preview {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-top: 10px;
+        }
+        .ah-file-preview.visible { display: flex; }
+
+        .ah-file-meta {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .ah-file-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1e3a8a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ah-file-size {
+            font-size: 12px;
+            color: #3b82f6;
+            margin-top: 2px;
+        }
+
+        /* Error Box */
+        .ah-form-error {
+            display: none;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+        .ah-form-error.visible { display: block; }
+
+        /* Progress Bar */
+        .ah-progress-wrap {
+            display: none;
+            margin: 12px 0 14px;
+        }
+        .ah-progress-wrap.visible { display: block; }
+
+        .ah-progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+
+        .ah-progress-track {
+            width: 100%;
+            height: 10px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .ah-progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #2563eb, #3b82f6);
+            border-radius: 999px;
+            transition: width 0.15s ease;
         }
 
         .ah-empty {
@@ -333,9 +513,39 @@
             color: var(--ah-muted);
         }
 
+        /* Toast */
+        .ah-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #0f172a;
+            color: #fff;
+            padding: 11px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 2000;
+            max-width: calc(100vw - 32px);
+            text-align: center;
+        }
+        .ah-toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .ah-toast.toast-error { background: var(--ah-danger); }
+        .ah-toast.toast-success { background: var(--ah-success); }
+
         @media (max-width: 600px) {
             .ah-form-row { grid-template-columns: 1fr; }
-            .ah-header { padding: 12px 16px; }
+            .ah-header { padding: 12px 14px; }
+            .ah-hero { padding: 18px; }
+            .ah-hero h1 { font-size: 20px; }
+            .ah-modal { padding: 18px; }
         }
     </style>
 </head>
@@ -347,8 +557,8 @@
             <h2>📚 Academic Hub</h2>
         </div>
         <div class="ah-nav-actions">
-            <button class="ah-btn ah-btn-outline" onclick="window.location.href='dashboard.html'">← Feed</button>
-            <button id="open-upload-modal-btn" class="ah-btn ah-btn-primary">+ Upload Resource</button>
+            <button type="button" class="ah-btn ah-btn-outline" onclick="window.location.href='dashboard.html'">← Feed</button>
+            <button type="button" id="open-upload-modal-btn" class="ah-btn ah-btn-primary">+ Upload Resource</button>
         </div>
     </header>
 
@@ -359,18 +569,18 @@
                 <h1>Exam Survival Kit & Study Vault</h1>
                 <p>Verified Notes, Last 5 Years PYQs, Practical Journals & Viva Questions — by students, for students.</p>
             </div>
-            <button id="hero-upload-btn" class="ah-btn" style="background: #fff; color: #1e40af;">
+            <button type="button" id="hero-upload-btn" class="ah-btn" style="background: #fff; color: #1e40af;">
                 ⬆️ Share Notes & Help Juniors
             </button>
         </section>
 
         <!-- Filter & Search Bar -->
-        <section class="ah-filters">
+        <section class="ah-filters" aria-label="Filter study resources">
             <div class="ah-search-wrap">
                 <input type="text" id="search-input" class="ah-input" placeholder="🔍 Search by subject, unit, or title (e.g., M2, DSA, Viva, Unit 3)...">
             </div>
 
-            <select id="filter-university" class="ah-select">
+            <select id="filter-university" class="ah-select" aria-label="University">
                 <option value="ALL">All Universities</option>
                 <option value="SGBAU">SGBAU (Amravati)</option>
                 <option value="RTMNU">RTMNU (Nagpur)</option>
@@ -378,7 +588,7 @@
                 <option value="Other">Other University</option>
             </select>
 
-            <select id="filter-branch" class="ah-select">
+            <select id="filter-branch" class="ah-select" aria-label="Branch">
                 <option value="ALL">All Branches</option>
                 <option value="First Year">First Year (Common)</option>
                 <option value="IT">Information Technology (IT)</option>
@@ -390,7 +600,7 @@
                 <option value="Electrical">Electrical</option>
             </select>
 
-            <select id="filter-semester" class="ah-select">
+            <select id="filter-semester" class="ah-select" aria-label="Semester">
                 <option value="ALL">All Semesters</option>
                 <option value="Sem 1">Semester 1</option>
                 <option value="Sem 2">Semester 2</option>
@@ -402,7 +612,7 @@
                 <option value="Sem 8">Semester 8</option>
             </select>
 
-            <select id="filter-category" class="ah-select">
+            <select id="filter-category" class="ah-select" aria-label="Category">
                 <option value="ALL">All Types</option>
                 <option value="Notes">📖 Notes</option>
                 <option value="PYQs">📝 Exam PYQs</option>
@@ -410,7 +620,7 @@
                 <option value="Assignments">📂 Assignments</option>
             </select>
 
-            <select id="sort-by" class="ah-select">
+            <select id="sort-by" class="ah-select" aria-label="Sort order">
                 <option value="newest">Sort: Newest First</option>
                 <option value="helpful">Sort: Most Helpful</option>
             </select>
@@ -419,7 +629,7 @@
         <!-- Stats Bar -->
         <div class="ah-stats-bar">
             <span id="results-count">Loading resources...</span>
-            <button id="reset-filters-btn" class="ah-btn ah-btn-outline" style="padding: 6px 12px; font-size: 12px;">Reset Filters</button>
+            <button type="button" id="reset-filters-btn" class="ah-btn ah-btn-outline" style="padding: 6px 12px; font-size: 12px;">Reset Filters</button>
         </div>
 
         <!-- Resources Grid -->
@@ -429,28 +639,28 @@
     </main>
 
     <!-- Upload Resource Modal -->
-    <div id="upload-modal" class="ah-modal-overlay">
+    <div id="upload-modal" class="ah-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
         <div class="ah-modal">
             <div class="ah-modal-header">
-                <h3>⬆️ Upload Study Resource</h3>
-                <button id="close-upload-modal-btn" class="ah-icon-btn" style="font-size: 20px; color: #64748b;">✕</button>
+                <h3 id="upload-modal-title">⬆️ Upload Study Resource</h3>
+                <button type="button" id="close-upload-modal-btn" class="ah-icon-btn" aria-label="Close upload dialog" style="font-size: 20px; color: #64748b;">✕</button>
             </div>
 
-            <form id="upload-resource-form">
+            <form id="upload-resource-form" novalidate>
                 <div class="ah-form-group">
                     <label for="res-title">Resource Title *</label>
-                    <input type="text" id="res-title" class="ah-input" placeholder="e.g., Engineering Maths-1 Complete Unit 1-6 Notes" required maxlength="100">
+                    <input type="text" id="res-title" class="ah-input" placeholder="e.g., Engineering Maths-1 Complete Unit 1-6 Notes" maxlength="100">
                 </div>
 
                 <div class="ah-form-group">
                     <label for="res-subject">Subject Name *</label>
-                    <input type="text" id="res-subject" class="ah-input" placeholder="e.g., Applied Mathematics / Data Structures" required maxlength="60">
+                    <input type="text" id="res-subject" class="ah-input" placeholder="e.g., Applied Mathematics / Data Structures" maxlength="60">
                 </div>
 
                 <div class="ah-form-row">
                     <div class="ah-form-group">
                         <label for="res-university">University *</label>
-                        <select id="res-university" class="ah-select" required>
+                        <select id="res-university" class="ah-select">
                             <option value="SGBAU">SGBAU (Amravati)</option>
                             <option value="RTMNU">RTMNU (Nagpur)</option>
                             <option value="SPPU">SPPU (Pune)</option>
@@ -460,7 +670,7 @@
 
                     <div class="ah-form-group">
                         <label for="res-category">Category *</label>
-                        <select id="res-category" class="ah-select" required>
+                        <select id="res-category" class="ah-select">
                             <option value="Notes">Notes</option>
                             <option value="PYQs">Exam PYQs</option>
                             <option value="Practicals">Practicals & Viva</option>
@@ -472,7 +682,7 @@
                 <div class="ah-form-row">
                     <div class="ah-form-group">
                         <label for="res-branch">Branch *</label>
-                        <select id="res-branch" class="ah-select" required>
+                        <select id="res-branch" class="ah-select">
                             <option value="First Year">First Year (Common)</option>
                             <option value="IT">Information Technology (IT)</option>
                             <option value="CSE">Computer Science (CSE)</option>
@@ -486,7 +696,7 @@
 
                     <div class="ah-form-group">
                         <label for="res-semester">Semester *</label>
-                        <select id="res-semester" class="ah-select" required>
+                        <select id="res-semester" class="ah-select">
                             <option value="Sem 1">Semester 1</option>
                             <option value="Sem 2">Semester 2</option>
                             <option value="Sem 3">Semester 3</option>
@@ -499,15 +709,62 @@
                     </div>
                 </div>
 
+                <!-- Hybrid Upload Method Switcher -->
                 <div class="ah-form-group">
-                    <label for="res-link">Google Drive / PDF Link *</label>
-                    <input type="url" id="res-link" class="ah-input" placeholder="https://drive.google.com/file/d/..." required>
-                    <div class="ah-helper-text">Tip: Google Drive par file upload karke "Anyone with the link can view" ON karein.</div>
+                    <label>Upload Method *</label>
+                    <div class="ah-tabs" role="tablist">
+                        <button type="button" id="tab-direct-btn" class="ah-tab-btn active" role="tab" aria-selected="true" data-mode="direct">
+                            📄 Direct PDF Upload
+                        </button>
+                        <button type="button" id="tab-link-btn" class="ah-tab-btn" role="tab" aria-selected="false" data-mode="link">
+                            🔗 Google Drive Link
+                        </button>
+                    </div>
+
+                    <!-- Tab 1: Direct PDF Upload -->
+                    <div id="panel-direct" class="ah-tab-panel active">
+                        <div id="drop-zone" class="ah-drop-zone" tabindex="0" role="button" aria-label="Select or drop a PDF file">
+                            <input type="file" id="res-pdf-file" accept=".pdf,application/pdf">
+                            <span class="ah-drop-icon">📥</span>
+                            <p class="ah-drop-title">Click to choose PDF or drag & drop here</p>
+                            <p class="ah-drop-sub">Only .PDF files • Max size 10 MB</p>
+                        </div>
+
+                        <div id="file-preview" class="ah-file-preview">
+                            <div class="ah-file-meta">
+                                <div id="file-preview-name" class="ah-file-name"></div>
+                                <div id="file-preview-size" class="ah-file-size"></div>
+                            </div>
+                            <button type="button" id="remove-file-btn" class="ah-icon-btn" style="color: #dc2626; font-size: 13px;">Remove</button>
+                        </div>
+
+                        <div class="ah-helper-text">PDF 10 MB se badi hai? Upar <strong>Google Drive Link</strong> tab use karo.</div>
+                    </div>
+
+                    <!-- Tab 2: External / Google Drive Link -->
+                    <div id="panel-link" class="ah-tab-panel">
+                        <input type="url" id="res-link" class="ah-input" placeholder="https://drive.google.com/file/d/...">
+                        <div class="ah-helper-text">Tip: Google Drive par file upload karke "Anyone with the link can view" ON karein.</div>
+                    </div>
                 </div>
 
                 <div class="ah-form-group">
                     <label for="res-desc">Short Description (Optional)</label>
                     <textarea id="res-desc" class="ah-input" rows="2" placeholder="e.g., Includes 2022-2025 solved papers + important viva questions" maxlength="200"></textarea>
+                </div>
+
+                <!-- Error Banner -->
+                <div id="form-error" class="ah-form-error" role="alert"></div>
+
+                <!-- Upload Progress Bar -->
+                <div id="upload-progress-wrap" class="ah-progress-wrap" aria-live="polite">
+                    <div class="ah-progress-label">
+                        <span id="upload-progress-status">Uploading PDF...</span>
+                        <span id="upload-progress-pct">0%</span>
+                    </div>
+                    <div class="ah-progress-track">
+                        <div id="upload-progress-bar" class="ah-progress-bar"></div>
+                    </div>
                 </div>
 
                 <button type="submit" id="submit-resource-btn" class="ah-btn ah-btn-primary" style="width: 100%; padding: 12px;">
@@ -516,6 +773,9 @@
             </form>
         </div>
     </div>
+
+    <!-- Non-blocking Toast Notification -->
+    <div id="ah-toast" class="ah-toast" role="status" aria-live="polite"></div>
 
     <script type="module" src="notes.js"></script>
 </body>
