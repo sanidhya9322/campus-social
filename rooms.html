@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rooms, PG & Mess Finder | Campus Social</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <style>
+        :root {
+            --rm-primary: #2563eb;
+            --rm-primary-dark: #1d4ed8;
+            --rm-bg: #f8fafc;
+            --rm-card: #ffffff;
+            --rm-border: #e2e8f0;
+            --rm-text: #0f172a;
+            --rm-muted: #64748b;
+            --rm-green: #16a34a;
+            --rm-green-dark: #15803d;
+            --rm-amber: #d97706;
+            --rm-danger: #dc2626;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--rm-bg);
+            color: var(--rm-text);
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .rm-header {
+            background: var(--rm-card);
+            border-bottom: 1px solid var(--rm-border);
+            padding: 14px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            gap: 12px;
+        }
+
+        .rm-brand h2 {
+            margin: 0;
+            color: var(--rm-primary);
+            font-size: 20px;
+            white-space: nowrap;
+        }
+
+        .rm-nav-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .rm-btn {
+            padding: 9px 16px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.2s ease, transform 0.1s ease, opacity 0.2s ease;
+        }
+
+        .rm-btn:active { transform: scale(0.98); }
+        .rm-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .rm-btn-primary {
+            background: var(--rm-primary);
+            color: #fff;
+        }
+        .rm-btn-primary:hover:not(:disabled) { background: var(--rm-primary-dark); }
+
+        .rm-btn-outline {
+            background: transparent;
+            color: var(--rm-text);
+            border: 1px solid var(--rm-border);
+        }
+        .rm-btn-outline:hover:not(:disabled) { background: #f1f5f9; }
+
+        .rm-container {
+            max-width: 1160px;
+            margin: 24px auto;
+            padding: 0 16px 64px;
+        }
+
+        .rm-hero {
+            background: linear-gradient(135deg, #0f172a, #1e3a8a);
+            color: #fff;
+            padding: 24px;
+            border-radius: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .rm-hero h1 { margin: 0 0 6px; font-size: 24px; }
+        .rm-hero p { margin: 0; opacity: 0.9; font-size: 14px; line-height: 1.5; }
+
+        .rm-filters {
+            background: var(--rm-card);
+            border: 1px solid var(--rm-border);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px;
+        }
+
+        .rm-input, .rm-select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--rm-border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fff;
+            color: var(--rm-text);
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .rm-input:focus, .rm-select:focus {
+            border-color: var(--rm-primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .rm-search-wrap { grid-column: 1 / -1; }
+
+        .rm-stats-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            font-size: 14px;
+            color: var(--rm-muted);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .rm-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+            gap: 18px;
+        }
+
+        .rm-card {
+            background: var(--rm-card);
+            border: 1px solid var(--rm-border);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .rm-card:hover {
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+            border-color: #cbd5e1;
+        }
+
+        .rm-card.is-featured {
+            border: 2px solid #f59e0b;
+            box-shadow: 0 6px 22px rgba(245, 158, 11, 0.12);
+        }
+
+        .rm-card.is-occupied {
+            opacity: 0.78;
+        }
+
+        /* Photo Area */
+        .rm-media {
+            position: relative;
+            background: #e2e8f0;
+            height: 205px;
+            overflow: hidden;
+        }
+
+        .rm-media-main {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            cursor: zoom-in;
+        }
+
+        .rm-media-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            font-size: 13px;
+            background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+        }
+
+        .rm-media-badges {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .rm-status-pill {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+
+        .status-available { background: #dcfce7; color: #166534; }
+        .status-occupied { background: #fee2e2; color: #991b1b; }
+
+        .rm-thumbs {
+            display: flex;
+            gap: 6px;
+            padding: 8px 14px 0;
+        }
+
+        .rm-thumb {
+            width: 48px;
+            height: 36px;
+            object-fit: cover;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            opacity: 0.78;
+        }
+        .rm-thumb:hover, .rm-thumb.active {
+            border-color: var(--rm-primary);
+            opacity: 1;
+        }
+
+        .rm-body {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 10px;
+        }
+
+        .rm-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .rm-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 999px;
+            letter-spacing: 0.2px;
+        }
+
+        .badge-featured { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+        .badge-verified { background: #dbeafe; color: #1d4ed8; }
+        .badge-type { background: #e0e7ff; color: #3730a3; }
+        .badge-gender { background: #f3e8ff; color: #7e22ce; }
+        .badge-meta { background: #f1f5f9; color: #475569; }
+
+        .rm-price-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .rm-rent {
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--rm-text);
+        }
+
+        .rm-rent span {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--rm-muted);
+        }
+
+        .rm-deposit {
+            font-size: 12px;
+            color: var(--rm-muted);
+            font-weight: 600;
+        }
+
+        .rm-title {
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.35;
+            color: var(--rm-text);
+            word-break: break-word;
+        }
+
+        .rm-location {
+            margin: 0;
+            font-size: 13px;
+            color: #334155;
+            line-height: 1.4;
+        }
+
+        .rm-amenities {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .rm-amenity {
+            font-size: 11px;
+            background: #f8fafc;
+            border: 1px solid var(--rm-border);
+            color: #334155;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-weight: 500;
+        }
+
+        .rm-desc {
+            margin: 0;
+            font-size: 13px;
+            color: var(--rm-muted);
+            line-height: 1.45;
+            word-break: break-word;
+        }
+
+        .rm-footer {
+            margin-top: auto;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .rm-poster {
+            font-size: 12px;
+            color: var(--rm-muted);
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .rm-contact-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .rm-contact-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 9px 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            text-align: center;
+        }
+
+        .rm-wa-btn {
+            background: var(--rm-green);
+            color: #fff;
+        }
+        .rm-wa-btn:hover { background: var(--rm-green-dark); }
+
+        .rm-call-btn {
+            background: #eff6ff;
+            color: var(--rm-primary);
+            border: 1px solid #bfdbfe;
+        }
+        .rm-call-btn:hover { background: #dbeafe; }
+
+        .rm-utility-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .rm-icon-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 6px;
+            font-family: inherit;
+            border-radius: 4px;
+        }
+        .rm-icon-btn:hover { background: #f1f5f9; }
+
+        .rm-admin-bar {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding-top: 8px;
+            border-top: 1px dashed var(--rm-border);
+        }
+
+        .rm-admin-chip {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--rm-border);
+            background: #f8fafc;
+            cursor: pointer;
+            font-family: inherit;
+            color: #334155;
+        }
+        .rm-admin-chip.active {
+            background: #fef3c7;
+            border-color: #f59e0b;
+            color: #92400e;
+        }
+
+        /* Modal */
+        .rm-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .rm-modal-overlay.open { display: flex; }
+
+        .rm-modal {
+            background: #fff;
+            width: 100%;
+            max-width: 580px;
+            border-radius: 14px;
+            padding: 24px;
+            max-height: 92vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+        }
+
+        .rm-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .rm-modal-header h3 { margin: 0; font-size: 18px; }
+
+        .rm-form-group { margin-bottom: 14px; }
+        .rm-form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #334155;
+        }
+
+        .rm-form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .rm-amenities-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+            gap: 8px;
+        }
+
+        .rm-check-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 10px;
+            border: 1px solid var(--rm-border);
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            background: #f8fafc;
+            user-select: none;
+        }
+        .rm-check-pill input { margin: 0; }
+
+        /* Photo Upload Zone */
+        .rm-drop-zone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 10px;
+            padding: 18px 14px;
+            text-align: center;
+            cursor: pointer;
+            background: #f8fafc;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+        .rm-drop-zone:hover, .rm-drop-zone.drag-over {
+            border-color: var(--rm-primary);
+            background: #eff6ff;
+        }
+        .rm-drop-zone input { display: none; }
+
+        .rm-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .rm-preview-item {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--rm-border);
+            height: 88px;
+            background: #f1f5f9;
+        }
+        .rm-preview-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .rm-preview-remove {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(15, 23, 42, 0.78);
+            color: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .rm-form-error {
+            display: none;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+        .rm-form-error.visible { display: block; }
+
+        .rm-progress-wrap {
+            display: none;
+            margin: 12px 0 14px;
+        }
+        .rm-progress-wrap.visible { display: block; }
+
+        .rm-progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+
+        .rm-progress-track {
+            width: 100%;
+            height: 10px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .rm-progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #2563eb, #3b82f6);
+            border-radius: 999px;
+            transition: width 0.15s ease;
+        }
+
+        .rm-empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 48px 20px;
+            background: #fff;
+            border: 1px dashed var(--rm-border);
+            border-radius: 12px;
+            color: var(--rm-muted);
+        }
+
+        /* Lightbox */
+        .rm-lightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.9);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .rm-lightbox.open { display: flex; }
+        .rm-lightbox img {
+            max-width: 94vw;
+            max-height: 88vh;
+            border-radius: 10px;
+            object-fit: contain;
+        }
+        .rm-lightbox-close {
+            position: fixed;
+            top: 16px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            border: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        /* Toast */
+        .rm-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #0f172a;
+            color: #fff;
+            padding: 11px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 2500;
+            max-width: calc(100vw - 32px);
+            text-align: center;
+        }
+        .rm-toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .rm-toast.toast-error { background: var(--rm-danger); }
+        .rm-toast.toast-success { background: var(--rm-green); }
+
+        @media (max-width: 600px) {
+            .rm-form-row { grid-template-columns: 1fr; }
+            .rm-header { padding: 12px 14px; }
+            .rm-hero { padding: 18px; }
+            .rm-hero h1 { font-size: 20px; }
+            .rm-modal { padding: 18px; }
+            .rm-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="rm-header">
+        <div class="rm-brand">
+            <h2>🏠 Rooms, PG & Mess</h2>
+        </div>
+        <div class="rm-nav-actions">
+            <button type="button" class="rm-btn rm-btn-outline" onclick="window.location.href='dashboard.html'">← Feed</button>
+            <button type="button" id="open-room-modal-btn" class="rm-btn rm-btn-primary">+ Post Listing</button>
+        </div>
+    </header>
+
+    <main class="rm-container">
+        <section class="rm-hero">
+            <div>
+                <h1>Broker-Free Student Housing & Mess Finder</h1>
+                <p>Find verified Rooms, PGs, Hostels, Roommates & Tiffin services near your college — direct contact, zero brokerage.</p>
+            </div>
+            <button type="button" id="hero-post-room-btn" class="rm-btn" style="background: #fff; color: #0f172a;">
+                ➕ List a Room / PG / Mess
+            </button>
+        </section>
+
+        <!-- Filters -->
+        <section class="rm-filters" aria-label="Filter rooms and mess">
+            <div class="rm-search-wrap">
+                <input type="text" id="search-rooms" class="rm-input" placeholder="🔍 Search area, college, landmark (e.g., Gadge Nagar, Kathora, PRMITR, Hingna, Arvi)...">
+            </div>
+
+            <select id="filter-city" class="rm-select" aria-label="City">
+                <option value="ALL">All Cities</option>
+                <option value="Amravati">Amravati</option>
+                <option value="Arvi">Arvi</option>
+                <option value="Nagpur">Nagpur</option>
+                <option value="Pune">Pune</option>
+                <option value="Other">Other City</option>
+            </select>
+
+            <select id="filter-type" class="rm-select" aria-label="Listing Type">
+                <option value="ALL">All Types</option>
+                <option value="Room / Flat">🏠 Room / Flat</option>
+                <option value="PG / Hostel">🛏️ PG / Hostel</option>
+                <option value="Roommate Needed">🤝 Roommate Needed</option>
+                <option value="Mess / Tiffin">🍛 Mess / Tiffin</option>
+            </select>
+
+            <select id="filter-gender" class="rm-select" aria-label="Preference">
+                <option value="ALL">Boys & Girls (All)</option>
+                <option value="Boys Only">Boys Only</option>
+                <option value="Girls Only">Girls Only</option>
+                <option value="Both / Co-ed">Both / Co-ed</option>
+            </select>
+
+            <select id="filter-max-rent" class="rm-select" aria-label="Max Budget">
+                <option value="ALL">Any Budget</option>
+                <option value="2000">Under ₹2,000/mo</option>
+                <option value="3500">Under ₹3,500/mo</option>
+                <option value="5000">Under ₹5,000/mo</option>
+                <option value="8000">Under ₹8,000/mo</option>
+            </select>
+
+            <select id="sort-rooms" class="rm-select" aria-label="Sort listings">
+                <option value="featured_newest">Sort: Featured & Newest</option>
+                <option value="rent_low">Sort: Rent Low to High</option>
+                <option value="rent_high">Sort: Rent High to Low</option>
+            </select>
+        </section>
+
+        <div class="rm-stats-bar">
+            <span id="rooms-count">Loading listings...</span>
+            <button type="button" id="reset-room-filters-btn" class="rm-btn rm-btn-outline" style="padding: 6px 12px; font-size: 12px;">Reset Filters</button>
+        </div>
+
+        <section id="rooms-grid" class="rm-grid">
+            <div class="rm-empty">Loading Rooms, PGs & Mess listings...</div>
+        </section>
+    </main>
+
+    <!-- Post Listing Modal -->
+    <div id="room-modal" class="rm-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="room-modal-title">
+        <div class="rm-modal">
+            <div class="rm-modal-header">
+                <h3 id="room-modal-title">🏠 Post Room / PG / Mess Listing</h3>
+                <button type="button" id="close-room-modal-btn" class="rm-icon-btn" aria-label="Close modal" style="font-size: 20px; color: #64748b;">✕</button>
+            </div>
+
+            <form id="room-form" novalidate>
+                <div class="rm-form-group">
+                    <label for="room-title">Listing Title *</label>
+                    <input type="text" id="room-title" class="rm-input" placeholder="e.g., 2-Sharing Furnished Boys Room near Gadge Nagar" maxlength="90">
+                </div>
+
+                <div class="rm-form-row">
+                    <div class="rm-form-group">
+                        <label for="room-type">Category *</label>
+                        <select id="room-type" class="rm-select">
+                            <option value="Room / Flat">Room / Flat</option>
+                            <option value="PG / Hostel">PG / Hostel</option>
+                            <option value="Roommate Needed">Roommate Needed</option>
+                            <option value="Mess / Tiffin">Mess / Tiffin</option>
+                        </select>
+                    </div>
+
+                    <div class="rm-form-group">
+                        <label for="room-gender">For *</label>
+                        <select id="room-gender" class="rm-select">
+                            <option value="Boys Only">Boys Only</option>
+                            <option value="Girls Only">Girls Only</option>
+                            <option value="Both / Co-ed">Both / Co-ed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="rm-form-row">
+                    <div class="rm-form-group">
+                        <label for="room-city">City *</label>
+                        <select id="room-city" class="rm-select">
+                            <option value="Amravati">Amravati</option>
+                            <option value="Arvi">Arvi</option>
+                            <option value="Nagpur">Nagpur</option>
+                            <option value="Pune">Pune</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="rm-form-group">
+                        <label for="room-area">Area / Locality *</label>
+                        <input type="text" id="room-area" class="rm-input" placeholder="e.g., Kathora Naka / Badnera / Hingna" maxlength="60">
+                    </div>
+                </div>
+
+                <div class="rm-form-row">
+                    <div class="rm-form-group">
+                        <label for="room-college">Nearest College / Landmark *</label>
+                        <input type="text" id="room-college" class="rm-input" placeholder="e.g., PRMITR / GCOEA / YCCE" maxlength="60">
+                    </div>
+
+                    <div class="rm-form-group">
+                        <label for="room-distance">Distance from College</label>
+                        <input type="text" id="room-distance" class="rm-input" placeholder="e.g., 500m / 10 min walk" maxlength="30">
+                    </div>
+                </div>
+
+                <div class="rm-form-row">
+                    <div class="rm-form-group">
+                        <label for="room-rent">Monthly Rent / Rate (₹) *</label>
+                        <input type="number" id="room-rent" class="rm-input" placeholder="e.g., 2500" min="0" max="100000">
+                    </div>
+
+                    <div class="rm-form-group">
+                        <label for="room-deposit">Security Deposit (₹)</label>
+                        <input type="number" id="room-deposit" class="rm-input" placeholder="0 if no deposit" min="0" max="200000">
+                    </div>
+                </div>
+
+                <div class="rm-form-group">
+                    <label for="room-phone">Contact / WhatsApp Number (10-digit Indian Mobile) *</label>
+                    <input type="tel" id="room-phone" class="rm-input" placeholder="e.g., 9876543210" maxlength="15">
+                </div>
+
+                <div class="rm-form-group">
+                    <label>Amenities / Facilities</label>
+                    <div class="rm-amenities-grid">
+                        <label class="rm-check-pill"><input type="checkbox" name="amenity" value="Wi-Fi"> 📶 Wi-Fi</label>
+                        <label class="rm-check-pill"><input type="checkbox" name="amenity" value="24x7 Water"> 💧 24x7 Water</label>
+                        <label class="rm-check-pill"><input type="checkbox" name="amenity" value="RO Filter"> 🚰 RO Filter</label>
+                        <label class="rm-check-pill"><input type="checkbox" name="amenity" value="Bed & Table"> 🛏️ Bed/Table</label>
+                        <label class="rm-check-pill"><input type="checkbox" name="amenity" value="Cooler / AC"> ❄️ Cooler/AC</label>
+                        <label class="rm-check-pill"><input type="checkbox" name="amenity" value="Parking"> 🛵 Parking</label>
+                        <label class="rm-check-pill"><input type="checkbox" name="amenity" value="Food Included"> 🍛 Food/Mess</label>
+                        <label class="rm-check-pill"><input type="checkbox" name="amenity" value="No Restrictions"> 🔓 No Curfew</label>
+                    </div>
+                </div>
+
+                <div class="rm-form-group">
+                    <label>Photos (Optional, up to 3 photos — auto-compressed)</label>
+                    <div id="photo-drop-zone" class="rm-drop-zone" tabindex="0" role="button" aria-label="Select up to 3 room photos">
+                        <input type="file" id="room-photos-input" accept="image/jpeg,image/png,image/webp" multiple>
+                        <div style="font-size: 24px; margin-bottom: 4px;">📸</div>
+                        <div style="font-size: 13px; font-weight: 600;">Click to add room / mess photos (Max 3)</div>
+                        <div style="font-size: 12px; color: #64748b; margin-top: 2px;">JPG, PNG, WebP • Real photos get 3x more responses</div>
+                    </div>
+                    <div id="photo-preview-grid" class="rm-preview-grid"></div>
+                </div>
+
+                <div class="rm-form-group">
+                    <label for="room-desc">Additional Details (Rules, Electricity Bill, Mess Menu, etc.)</label>
+                    <textarea id="room-desc" class="rm-input" rows="2" placeholder="e.g., Electricity bill separate, quiet study environment, veg mess available nearby." maxlength="300"></textarea>
+                </div>
+
+                <div id="room-form-error" class="rm-form-error" role="alert"></div>
+
+                <div id="room-progress-wrap" class="rm-progress-wrap" aria-live="polite">
+                    <div class="rm-progress-label">
+                        <span id="room-progress-status">Compressing & uploading photos...</span>
+                        <span id="room-progress-pct">0%</span>
+                    </div>
+                    <div class="rm-progress-track">
+                        <div id="room-progress-bar" class="rm-progress-bar"></div>
+                    </div>
+                </div>
+
+                <button type="submit" id="submit-room-btn" class="rm-btn rm-btn-primary" style="width: 100%; padding: 12px;">
+                    Publish Listing
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Fullscreen Photo Lightbox -->
+    <div id="photo-lightbox" class="rm-lightbox" role="dialog" aria-modal="true" aria-label="Full photo preview">
+        <button type="button" id="lightbox-close" class="rm-lightbox-close" aria-label="Close preview">✕</button>
+        <img id="lightbox-img" src="" alt="Room photo full view">
+    </div>
+
+    <!-- Toast -->
+    <div id="rm-toast" class="rm-toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="rooms.js"></script>
+</body>
+</html>
