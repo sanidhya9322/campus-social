@@ -3,9 +3,11 @@ import {
     getFirestore,
     collection,
     addDoc,
-    onSnapshot,
+    getDocs,
     query,
+    where,
     orderBy,
+    limit,
     updateDoc,
     deleteDoc,
     doc,
@@ -40,6 +42,12 @@ const UPLOAD_TIMEOUT_MS = 120000; // 2 minutes for slow networks
 const UPLOAD_COOLDOWN_MS = 30000; // 30 sec anti-spam cooldown
 const PDF_LIB_CDN = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
 
+// --- Quota-Safe Fetch & Cache Limits ---
+const DEFAULT_FEED_LIMIT = 36;      // Initial "All" view reads only 36 docs
+const FILTERED_FETCH_LIMIT = 150;   // Branch/Sem view reads max 150 docs
+const CACHE_TTL_MS = 30 * 60 * 1000; // 30-minute client cache
+const CACHE_PREFIX = "cs_notes_v2_";
+
 const ADMIN_EMAILS = [
     "sanidhyapethe@gmail.com",
     "chaitaliholey6@gmail.com"
@@ -53,15 +61,17 @@ getAnalytics(app);
 
 // --- App State ---
 let currentUser = null;
-let allResources = [];
-let unsubscribeResources = null;
+let loadedResources = [];
+let activeFetchToken = 0;
+let isCurrentViewCapped = false;
 let uploadMode = "direct"; // "direct" | "link"
 let selectedPdfFile = null;
 let isUploading = false;
 let toastTimer = null;
 let pdfLibLoadPromise = null;
 
-// Cache both resolved user data and in-flight promises to avoid duplicate reads
+// In-memory caches to eliminate duplicate reads
+const queryMemoryCache = new Map();
 const userCache = new Map();
 const userInFlight = new Map();
 
@@ -122,7 +132,6 @@ function isValidHttpsUrl(urlString) {
 
 function isPdfFile(file) {
     if (!file) return false;
-    // Some mobile browsers leave file.type empty, so check extension as fallback
     const hasPdfMime = file.type === "application/pdf";
     const hasPdfExt = file.name && file.name.toLowerCase().endsWith(".pdf");
     return hasPdfMime || hasPdfExt;
@@ -135,9 +144,18 @@ function formatFileSize(bytes) {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function formatRelativeDate(timestamp) {
-    if (!timestamp || typeof timestamp.toDate !== "function") return "Just now";
-    const date = timestamp.toDate();
+function extractCreatedMs(timestamp) {
+    if (!timestamp) return 0;
+    if (typeof timestamp === "number") return timestamp;
+    if (typeof timestamp.toMillis === "function") return timestamp.toMillis();
+    if (typeof timestamp.toDate === "function") return timestamp.toDate().getTime();
+    if (typeof timestamp.seconds === "number") return timestamp.seconds * 1000;
+    return 0;
+}
+
+function formatRelativeDate(createdMs) {
+    if (!createdMs || !Number.isFinite(createdMs)) return "Just now";
+    const date = new Date(createdMs);
     return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
@@ -171,6 +189,55 @@ function canUserUpload() {
         return false;
     }
     return true;
+}
+
+// --- Client Cache Helpers (Memory + localStorage) ---
+function getCurrentFilterKey() {
+    return `${filterUniversity.value}|${filterBranch.value}|${filterSemester.value}|${filterCategory.value}`;
+}
+
+function readCachedQuery(key) {
+    const mem = queryMemoryCache.get(key);
+    if (mem && Date.now() - mem.ts < CACHE_TTL_MS) {
+        return mem.items;
+    }
+
+    try {
+        const raw = localStorage.getItem(CACHE_PREFIX + key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items) && Date.now() - parsed.ts < CACHE_TTL_MS) {
+            queryMemoryCache.set(key, parsed);
+            return parsed.items;
+        }
+        localStorage.removeItem(CACHE_PREFIX + key);
+    } catch {
+        // Ignore storage read errors
+    }
+    return null;
+}
+
+function writeCachedQuery(key, items) {
+    const payload = { ts: Date.now(), items };
+    queryMemoryCache.set(key, payload);
+    try {
+        localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(payload));
+    } catch {
+        // Clear stale cache entries if localStorage quota is tight
+        clearAllNotesCache(false);
+    }
+}
+
+function clearAllNotesCache(includeMemory = true) {
+    if (includeMemory) queryMemoryCache.clear();
+    try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k);
+        }
+    } catch {
+        // Ignore storage clear errors
+    }
 }
 
 async function getFreshUserData(uid) {
@@ -372,7 +439,6 @@ async function brandPdfWithCampusSocial(file, onStatus) {
         const arrayBuffer = await file.arrayBuffer();
         const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
 
-        // Skip encrypted PDFs so protected files are never corrupted
         if (pdfDoc.isEncrypted) {
             return file;
         }
@@ -412,7 +478,6 @@ async function brandPdfWithCampusSocial(file, onStatus) {
             const textX = pillX + padX;
             const textY = pillY + padY + 1;
 
-            // Subtle white strip so footer stays crisp over scanned notes
             page.drawRectangle({
                 x: pillX,
                 y: pillY,
@@ -430,7 +495,7 @@ async function brandPdfWithCampusSocial(file, onStatus) {
                     y: textY,
                     size: fontSize,
                     font: fontBold,
-                    color: rgb(0.145, 0.388, 0.922) // #2563eb
+                    color: rgb(0.145, 0.388, 0.922)
                 });
             } else {
                 page.drawText(prefix, {
@@ -445,7 +510,7 @@ async function brandPdfWithCampusSocial(file, onStatus) {
                     y: textY,
                     size: fontSize,
                     font: fontBold,
-                    color: rgb(0.145, 0.388, 0.922) // #2563eb
+                    color: rgb(0.145, 0.388, 0.922)
                 });
                 page.drawText(suffix, {
                     x: textX + wPrefix + wBrand,
@@ -461,8 +526,6 @@ async function brandPdfWithCampusSocial(file, onStatus) {
         pdfDoc.setProducer("CampusSocial.in Academic Hub");
 
         const brandedBytes = await pdfDoc.save({ useObjectStreams: true });
-
-        // Keep strictly under Cloudinary's 10 MB free raw upload cap
         if (brandedBytes.byteLength > MAX_PDF_BYTES) {
             return file;
         }
@@ -564,44 +627,125 @@ onAuthStateChanged(auth, (user) => {
         return;
     }
     currentUser = user;
-    subscribeToResources();
+    fetchResourcesForActiveFilters();
 });
 
-window.addEventListener("beforeunload", () => {
-    if (unsubscribeResources) unsubscribeResources();
-});
+// --- Quota-Safe Targeted Firestore Fetch (No Full-Collection Reads!) ---
+async function fetchResourcesForActiveFilters(forceRefresh = false) {
+    const fetchToken = ++activeFetchToken;
+    const uni = filterUniversity.value;
+    const branch = filterBranch.value;
+    const sem = filterSemester.value;
+    const cat = filterCategory.value;
 
-// --- Real-Time Firestore Listener ---
-function subscribeToResources() {
-    if (unsubscribeResources) unsubscribeResources();
+    const hasAnyFilter = uni !== "ALL" || branch !== "ALL" || sem !== "ALL" || cat !== "ALL";
+    isCurrentViewCapped = !hasAnyFilter;
+    const cacheKey = getCurrentFilterKey();
 
-    const q = query(collection(db, "academic_resources"), orderBy("createdAt", "desc"));
+    if (!forceRefresh) {
+        const cached = readCachedQuery(cacheKey);
+        if (cached) {
+            loadedResources = cached;
+            renderFilteredResources();
+            return;
+        }
+    }
 
-    unsubscribeResources = onSnapshot(q, async (snapshot) => {
+    countEl.textContent = "Loading resources...";
+    gridEl.innerHTML = `<div class="ah-empty">Loading study materials...</div>`;
+
+    try {
+        let q;
+        if (!hasAnyFilter) {
+            // Initial view: fetch only latest 36 items (saves 98%+ reads)
+            q = query(
+                collection(db, "academic_resources"),
+                orderBy("createdAt", "desc"),
+                limit(DEFAULT_FEED_LIMIT)
+            );
+        } else {
+            // Equality-only filters (no Firestore orderBy = zero composite index errors)
+            const constraints = [];
+            if (uni !== "ALL") constraints.push(where("university", "==", uni));
+            if (branch !== "ALL") constraints.push(where("branch", "==", branch));
+            if (sem !== "ALL") constraints.push(where("semester", "==", sem));
+            if (cat !== "ALL") constraints.push(where("category", "==", cat));
+            constraints.push(limit(FILTERED_FETCH_LIMIT));
+            q = query(collection(db, "academic_resources"), ...constraints);
+        }
+
+        let snapshot;
+        try {
+            snapshot = await getDocs(q);
+        } catch (queryErr) {
+            // Fallback to single most-selective filter if Firestore ever complains
+            if (queryErr.code === "failed-precondition" && hasAnyFilter) {
+                const fallbackConstraint = branch !== "ALL"
+                    ? where("branch", "==", branch)
+                    : sem !== "ALL"
+                        ? where("semester", "==", sem)
+                        : cat !== "ALL"
+                            ? where("category", "==", cat)
+                            : where("university", "==", uni);
+                snapshot = await getDocs(
+                    query(collection(db, "academic_resources"), fallbackConstraint, limit(FILTERED_FETCH_LIMIT))
+                );
+            } else {
+                throw queryErr;
+            }
+        }
+
+        if (fetchToken !== activeFetchToken) return;
+
         const docs = snapshot.docs;
         const uniqueAuthorIds = [...new Set(docs.map((d) => d.data().authorId).filter(Boolean))];
         await Promise.all(uniqueAuthorIds.map((uid) => getFreshUserData(uid)));
 
-        allResources = docs.map((docSnap) => {
+        if (fetchToken !== activeFetchToken) return;
+
+        const items = docs.map((docSnap) => {
             const data = docSnap.data();
             const authorInfo = userCache.get(data.authorId) || { fullName: "Campus Student", branch: "" };
             return {
                 id: docSnap.id,
-                ...data,
+                title: data.title || "",
+                subject: data.subject || "",
+                university: data.university || "",
+                category: data.category || "",
+                branch: data.branch || "",
+                semester: data.semester || "",
+                fileUrl: data.fileUrl || "",
+                description: data.description || "",
+                uploadType: data.uploadType || "link",
+                fileName: data.fileName || "",
+                fileSize: Number(data.fileSize || 0),
+                authorId: data.authorId || "",
+                upvotes: Number(data.upvotes || 0),
+                upvotedBy: Array.isArray(data.upvotedBy) ? data.upvotedBy : [],
+                createdMs: extractCreatedMs(data.createdAt),
                 authorName: authorInfo.fullName || "Campus Student",
                 authorBranch: authorInfo.branch || ""
             };
         });
 
+        writeCachedQuery(cacheKey, items);
+        loadedResources = items;
         renderFilteredResources();
-    }, (error) => {
+    } catch (error) {
+        if (fetchToken !== activeFetchToken) return;
         console.error("Error loading resources:", error);
-        countEl.textContent = "Error loading resources";
-        gridEl.innerHTML = `<div class="ah-empty">Could not load resources. Please check Firestore rules for <b>academic_resources</b>.</div>`;
-    });
+
+        if (error.code === "resource-exhausted") {
+            countEl.textContent = "Server busy — retrying soon";
+            gridEl.innerHTML = `<div class="ah-empty">Daily free traffic limit reached. It resets automatically at 1:30 PM IST.</div>`;
+        } else {
+            countEl.textContent = "Error loading resources";
+            gridEl.innerHTML = `<div class="ah-empty">Could not load resources. Please refresh and try again.</div>`;
+        }
+    }
 }
 
-// --- Filter, Sort & Render ---
+// --- Client-Side Search, Sort & Render (0 Firestore Reads) ---
 function renderFilteredResources() {
     const searchTerm = searchInput.value.trim().toLowerCase();
     const uni = filterUniversity.value;
@@ -610,7 +754,7 @@ function renderFilteredResources() {
     const cat = filterCategory.value;
     const sortMode = sortBy.value;
 
-    const filtered = allResources.filter((item) => {
+    const filtered = loadedResources.filter((item) => {
         const matchesUni = uni === "ALL" || item.university === uni;
         const matchesBranch = branch === "ALL" || item.branch === branch;
         const matchesSem = sem === "ALL" || item.semester === sem;
@@ -624,15 +768,21 @@ function renderFilteredResources() {
 
     if (sortMode === "helpful") {
         filtered.sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0));
+    } else {
+        filtered.sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
     }
 
-    countEl.textContent = `Showing ${filtered.length} of ${allResources.length} resources`;
+    if (isCurrentViewCapped) {
+        countEl.textContent = `Showing latest ${filtered.length} resources • Select Branch & Sem above to browse all`;
+    } else {
+        countEl.textContent = `Showing ${filtered.length} resources`;
+    }
 
     if (filtered.length === 0) {
         gridEl.innerHTML = `
             <div class="ah-empty">
                 <p style="font-size: 16px; margin: 0 0 8px;">No study resources match your filters yet.</p>
-                <p style="font-size: 13px; margin: 0;">Be the first to upload notes or PYQs for this subject!</p>
+                <p style="font-size: 13px; margin: 0;">${isCurrentViewCapped && searchTerm ? "Tip: Select your Branch & Semester first, then search!" : "Be the first to upload notes or PYQs for this subject!"}</p>
             </div>
         `;
         return;
@@ -647,7 +797,7 @@ function renderFilteredResources() {
         const safeUrl = isValidHttpsUrl(item.fileUrl) ? item.fileUrl : "#";
         const isDirectPdf = item.uploadType === "cloudinary";
         const sizeLabel = isDirectPdf && item.fileSize ? ` • ${formatFileSize(item.fileSize)}` : "";
-        const dateLabel = formatRelativeDate(item.createdAt);
+        const dateLabel = formatRelativeDate(item.createdMs);
 
         return `
             <article class="ah-card">
@@ -737,7 +887,7 @@ gridEl.addEventListener("click", async (e) => {
         await handleUpvote(resourceId, hasUpvoted);
         btn.disabled = false;
     } else if (action === "share") {
-        const item = allResources.find((r) => r.id === resourceId);
+        const item = loadedResources.find((r) => r.id === resourceId);
         if (item) await handleShare(item);
     } else if (action === "report") {
         await handleReport(resourceId);
@@ -748,8 +898,11 @@ gridEl.addEventListener("click", async (e) => {
 
 // --- Filter Event Listeners ---
 searchInput.addEventListener("input", renderFilteredResources);
-[filterUniversity, filterBranch, filterSemester, filterCategory, sortBy].forEach((el) => {
-    el.addEventListener("change", renderFilteredResources);
+sortBy.addEventListener("change", renderFilteredResources);
+
+// Server-side filters fetch only the selected slice (cached for 30 mins)
+[filterUniversity, filterBranch, filterSemester, filterCategory].forEach((el) => {
+    el.addEventListener("change", () => fetchResourcesForActiveFilters());
 });
 
 resetFiltersBtn.addEventListener("click", () => {
@@ -759,7 +912,7 @@ resetFiltersBtn.addEventListener("click", () => {
     filterSemester.value = "ALL";
     filterCategory.value = "ALL";
     sortBy.value = "newest";
-    renderFilteredResources();
+    fetchResourcesForActiveFilters();
 });
 
 // --- Upload Form Submission (Hybrid: Direct Branded PDF or External Link) ---
@@ -826,7 +979,7 @@ uploadForm.addEventListener("submit", async (e) => {
             updateProgressUI("Uploading PDF...", 12);
 
             uploadedAsset = await uploadPdfToCloudinary(fileToUpload, (loaded, total) => {
-                const pct = 12 + (loaded / total) * 83; // Smoothly scales 12% -> 95%
+                const pct = 12 + (loaded / total) * 83;
                 updateProgressUI(
                     `Uploading (${formatFileSize(loaded)} / ${formatFileSize(total)})`,
                     pct
@@ -848,7 +1001,7 @@ uploadForm.addEventListener("submit", async (e) => {
         submitBtn.textContent = "Saving...";
         updateProgressUI("Saving to Academic Hub...", 100);
 
-        await addDoc(collection(db, "academic_resources"), {
+        const newDocRef = await addDoc(collection(db, "academic_resources"), {
             title,
             subject,
             university,
@@ -863,6 +1016,29 @@ uploadForm.addEventListener("submit", async (e) => {
             upvotedBy: [],
             createdAt: serverTimestamp()
         });
+
+        // Update local state immediately (0 extra Firestore reads)
+        const authorInfo = await getFreshUserData(currentUser.uid);
+        clearAllNotesCache();
+        loadedResources.unshift({
+            id: newDocRef.id,
+            title,
+            subject,
+            university,
+            category,
+            branch,
+            semester,
+            fileUrl: finalFileUrl,
+            description,
+            ...uploadMetadata,
+            authorId: currentUser.uid,
+            upvotes: 0,
+            upvotedBy: [],
+            createdMs: Date.now(),
+            authorName: authorInfo.fullName || "Campus Student",
+            authorBranch: authorInfo.branch || ""
+        });
+        renderFilteredResources();
 
         localStorage.setItem("last_resource_upload", String(Date.now()));
         uploadForm.reset();
@@ -882,7 +1058,7 @@ uploadForm.addEventListener("submit", async (e) => {
     }
 });
 
-// --- Card Action Handlers ---
+// --- Card Action Handlers (Instant Local State Update, 0 Extra Reads) ---
 async function handleUpvote(resourceId, hasUpvoted) {
     const ref = doc(db, "academic_resources", resourceId);
     try {
@@ -896,6 +1072,21 @@ async function handleUpvote(resourceId, hasUpvoted) {
                 upvotedBy: arrayUnion(currentUser.uid),
                 upvotes: increment(1)
             });
+        }
+
+        const target = loadedResources.find((r) => r.id === resourceId);
+        if (target) {
+            const set = new Set(Array.isArray(target.upvotedBy) ? target.upvotedBy : []);
+            if (hasUpvoted) {
+                set.delete(currentUser.uid);
+                target.upvotes = Math.max(0, Number(target.upvotes || 0) - 1);
+            } else {
+                set.add(currentUser.uid);
+                target.upvotes = Number(target.upvotes || 0) + 1;
+            }
+            target.upvotedBy = Array.from(set);
+            writeCachedQuery(getCurrentFilterKey(), loadedResources);
+            renderFilteredResources();
         }
     } catch (error) {
         console.error("Upvote error:", error);
@@ -933,6 +1124,9 @@ async function handleDelete(resourceId) {
     if (!confirm("Delete this study resource permanently?")) return;
     try {
         await deleteDoc(doc(db, "academic_resources", resourceId));
+        loadedResources = loadedResources.filter((r) => r.id !== resourceId);
+        clearAllNotesCache();
+        renderFilteredResources();
         showToast("Resource deleted.", "info");
     } catch (error) {
         console.error("Delete error:", error);

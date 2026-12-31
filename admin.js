@@ -12,6 +12,7 @@ import {
     writeBatch,
     serverTimestamp,
     query,
+    where,
     orderBy,
     onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
@@ -556,7 +557,7 @@ if (roomsListEl) {
     });
 }
 
-// 7. Bulk Academic Resources Importer (Live Preview + Duplicate Guard + Batch Write)
+// 7. Bulk Academic Resources Importer (Quota-Safe Targeted Duplicate Check + Batch Write)
 function updateBulkPreviewStatus() {
     if (!bulkJsonEl || !bulkStatusEl) return;
 
@@ -641,12 +642,17 @@ if (bulkImportBtn && bulkJsonEl) {
         bulkImportBtn.textContent = "Checking duplicates...";
         if (bulkStatusEl) {
             bulkStatusEl.style.color = "#64748b";
-            bulkStatusEl.textContent = "Checking existing links in database...";
+            bulkStatusEl.textContent = `Checking existing ${branch} (${semester}) links...`;
         }
 
         try {
-            // Branch + Semester + URL check karo (taaki IT aur CSE dono mein shared papers aa sakein)
-            const existingSnap = await getDocs(collection(db, "academic_resources"));
+            // Sirf selected Branch + Semester read karo (poore collection ke bajaye 95%+ reads save honge)
+            const existingQuery = query(
+                collection(db, "academic_resources"),
+                where("branch", "==", branch),
+                where("semester", "==", semester)
+            );
+            const existingSnap = await getDocs(existingQuery);
             const existingKeys = new Set();
             existingSnap.forEach((d) => {
                 const data = d.data();
