@@ -645,12 +645,13 @@ if (bulkImportBtn && bulkJsonEl) {
         }
 
         try {
-            // Fetch existing URLs so no duplicate resource is ever created
+            // Branch + Semester + URL check karo (taaki IT aur CSE dono mein shared papers aa sakein)
             const existingSnap = await getDocs(collection(db, "academic_resources"));
-            const existingUrls = new Set();
+            const existingKeys = new Set();
             existingSnap.forEach((d) => {
-                const u = d.data().fileUrl;
-                if (typeof u === "string" && u.trim()) existingUrls.add(u.trim());
+                const data = d.data();
+                const u = typeof data.fileUrl === "string" ? data.fileUrl.trim() : "";
+                if (u) existingKeys.add(`${data.branch || ""}|${data.semester || ""}|${u}`);
             });
 
             const validItems = [];
@@ -673,12 +674,13 @@ if (bulkImportBtn && bulkJsonEl) {
                     skippedInvalid++;
                     continue;
                 }
-                if (existingUrls.has(fileUrl) || seenInBatch.has(fileUrl)) {
+                const dedupeKey = `${branch}|${semester}|${fileUrl}`;
+                if (existingKeys.has(dedupeKey) || seenInBatch.has(dedupeKey)) {
                     skippedDuplicates++;
                     continue;
                 }
 
-                seenInBatch.add(fileUrl);
+                seenInBatch.add(dedupeKey);
                 validItems.push({ title, subject, fileUrl, description });
             }
 
