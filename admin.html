@@ -81,6 +81,29 @@
             align-items: center;
         }
 
+        .admin-bulk-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .admin-field-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 5px;
+        }
+
+        .admin-bulk-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
         .admin-toast {
             position: fixed;
             bottom: 20px;
@@ -185,7 +208,7 @@
             </div>
 
             <!-- 4. Rooms, PG & Mess Verification & Monetization Hub -->
-            <div class="modern-card" style="border-top: 5px solid #2563eb;">
+            <div class="modern-card" style="border-top: 5px solid #2563eb; margin-bottom: 20px;">
                 <div class="admin-section-head">
                     <div>
                         <h3 style="margin: 0; color: #2563eb;">🏠 Manage Rooms, PG & Mess Listings</h3>
@@ -209,6 +232,88 @@
 
                 <div id="admin-rooms-list" style="display: flex; flex-direction: column; gap: 12px;">
                     <p style="color: gray; margin: 0;">Loading room listings...</p>
+                </div>
+            </div>
+
+            <!-- 5. Bulk Academic Hub Importer (Notes & PYQs) -->
+            <div class="modern-card" style="border-top: 5px solid #6366f1;">
+                <div class="admin-section-head">
+                    <div>
+                        <h3 style="margin: 0; color: #6366f1;">⚡ Bulk Import Notes &amp; PYQs</h3>
+                        <p style="margin: 4px 0 0; font-size: 13px; color: var(--text-muted, #64748b);">
+                            Select University, Category, Branch &amp; Semester first, then paste the copied PDF list — duplicates are skipped automatically.
+                        </p>
+                    </div>
+                    <a href="notes.html" style="text-decoration: none; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;">
+                        View Live Notes Hub ↗
+                    </a>
+                </div>
+
+                <div class="admin-bulk-grid">
+                    <div>
+                        <label for="bulk-university" class="admin-field-label">1. University</label>
+                        <select id="bulk-university" class="admin-select">
+                            <option value="RTMNU">RTMNU (Nagpur)</option>
+                            <option value="SGBAU">SGBAU (Amravati)</option>
+                            <option value="Other">Other University</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="bulk-category" class="admin-field-label">2. Category (No Mixing)</label>
+                        <select id="bulk-category" class="admin-select">
+                            <option value="PYQs">PYQs (Previous Year Papers)</option>
+                            <option value="Notes">Notes</option>
+                            <option value="Practicals">Practicals</option>
+                            <option value="Assignments">Assignments</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="bulk-branch" class="admin-field-label">3. Branch</label>
+                        <select id="bulk-branch" class="admin-select">
+                            <option value="First Year">First Year</option>
+                            <option value="IT">IT</option>
+                            <option value="CSE">CSE</option>
+                            <option value="ENTC">ENTC</option>
+                            <option value="Mechanical">Mechanical</option>
+                            <option value="Civil">Civil</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="bulk-semester" class="admin-field-label">4. Semester</label>
+                        <select id="bulk-semester" class="admin-select">
+                            <option value="Sem 1">Sem 1</option>
+                            <option value="Sem 2">Sem 2</option>
+                            <option value="Sem 3">Sem 3</option>
+                            <option value="Sem 4">Sem 4</option>
+                            <option value="Sem 5">Sem 5</option>
+                            <option value="Sem 6">Sem 6</option>
+                            <option value="Sem 7">Sem 7</option>
+                            <option value="Sem 8">Sem 8</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label for="bulk-pdf-json" class="admin-field-label">5. Paste Copied PDF List (JSON)</label>
+                <textarea id="bulk-pdf-json" class="admin-textarea" rows="6"
+                    placeholder='Paste copied list here: [{"title": "Basic Electronics (Winter 2025 PYQ)", "subject": "Basic Electronics", "fileUrl": "https://..."}]'
+                    style="font-family: monospace; font-size: 12px; margin-bottom: 12px; resize: vertical;"></textarea>
+
+                <div class="admin-bulk-footer">
+                    <span id="bulk-import-status" style="font-size: 13px; color: #64748b; font-weight: 600;">Ready to import.</span>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" id="bulk-clear-btn"
+                            style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                            Clear Box
+                        </button>
+                        <button type="button" id="bulk-import-btn"
+                            style="background: #6366f1; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                            ⚡ Import to Academic Hub
+                        </button>
+                    </div>
                 </div>
             </div>
 

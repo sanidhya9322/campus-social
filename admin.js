@@ -3,11 +3,14 @@ import {
     getFirestore,
     collection,
     getDoc,
+    getDocs,
     getCountFromServer,
     doc,
     setDoc,
     updateDoc,
     deleteDoc,
+    writeBatch,
+    serverTimestamp,
     query,
     orderBy,
     onSnapshot
@@ -64,6 +67,16 @@ const roomSearchEl = document.getElementById("admin-room-search");
 const roomFilterEl = document.getElementById("admin-room-filter");
 const roomsListEl = document.getElementById("admin-rooms-list");
 const toastEl = document.getElementById("admin-toast");
+
+// Bulk Importer DOM References
+const bulkUniversityEl = document.getElementById("bulk-university");
+const bulkCategoryEl = document.getElementById("bulk-category");
+const bulkBranchEl = document.getElementById("bulk-branch");
+const bulkSemesterEl = document.getElementById("bulk-semester");
+const bulkJsonEl = document.getElementById("bulk-pdf-json");
+const bulkStatusEl = document.getElementById("bulk-import-status");
+const bulkClearBtn = document.getElementById("bulk-clear-btn");
+const bulkImportBtn = document.getElementById("bulk-import-btn");
 
 // --- Security & Utility Helpers ---
 function escapeHTML(str) {
@@ -539,6 +552,201 @@ if (roomsListEl) {
             showToast("Action failed: " + error.message, "error");
         } finally {
             btn.disabled = false;
+        }
+    });
+}
+
+// 7. Bulk Academic Resources Importer (Live Preview + Duplicate Guard + Batch Write)
+function updateBulkPreviewStatus() {
+    if (!bulkJsonEl || !bulkStatusEl) return;
+
+    const rawText = bulkJsonEl.value.trim();
+    if (!rawText) {
+        bulkStatusEl.style.color = "#64748b";
+        bulkStatusEl.textContent = "Ready to import.";
+        return;
+    }
+
+    try {
+        const parsed = JSON.parse(rawText);
+        if (!Array.isArray(parsed)) {
+            bulkStatusEl.style.color = "#dc2626";
+            bulkStatusEl.textContent = "⚠️ Paste a valid JSON array starting with [ and ending with ].";
+            return;
+        }
+        const uni = bulkUniversityEl ? bulkUniversityEl.value : "";
+        const cat = bulkCategoryEl ? bulkCategoryEl.value : "";
+        const br = bulkBranchEl ? bulkBranchEl.value : "";
+        const sem = bulkSemesterEl ? bulkSemesterEl.value : "";
+
+        bulkStatusEl.style.color = "#4f46e5";
+        bulkStatusEl.textContent = `📋 ${parsed.length} items ready → ${uni} • ${cat} • ${br} • ${sem}`;
+    } catch {
+        bulkStatusEl.style.color = "#dc2626";
+        bulkStatusEl.textContent = "⚠️ Invalid JSON format. Re-copy the full output from console.";
+    }
+}
+
+if (bulkJsonEl) {
+    bulkJsonEl.addEventListener("input", updateBulkPreviewStatus);
+}
+[bulkUniversityEl, bulkCategoryEl, bulkBranchEl, bulkSemesterEl].forEach((el) => {
+    if (el) el.addEventListener("change", updateBulkPreviewStatus);
+});
+
+if (bulkClearBtn && bulkJsonEl) {
+    bulkClearBtn.addEventListener("click", () => {
+        bulkJsonEl.value = "";
+        updateBulkPreviewStatus();
+    });
+}
+
+if (bulkImportBtn && bulkJsonEl) {
+    bulkImportBtn.addEventListener("click", async () => {
+        const user = auth.currentUser;
+        if (!user || !ADMIN_EMAILS.includes(user.email)) {
+            showToast("Admin login required.", "error");
+            return;
+        }
+
+        const rawText = bulkJsonEl.value.trim();
+        if (!rawText) {
+            showToast("Pehle copied PDF list paste karo.", "error");
+            return;
+        }
+
+        let items;
+        try {
+            items = JSON.parse(rawText);
+            if (!Array.isArray(items) || items.length === 0) {
+                throw new Error("List empty hai ya valid array nahi hai.");
+            }
+        } catch (err) {
+            showToast("Invalid JSON format: " + err.message, "error");
+            return;
+        }
+
+        const university = bulkUniversityEl.value;
+        const category = bulkCategoryEl.value;
+        const branch = bulkBranchEl.value;
+        const semester = bulkSemesterEl.value;
+
+        if (!confirm(`Import ${items.length} items into:\n${university} • ${category} • ${branch} • ${semester}?`)) {
+            return;
+        }
+
+        bulkImportBtn.disabled = true;
+        if (bulkClearBtn) bulkClearBtn.disabled = true;
+        const origLabel = bulkImportBtn.textContent;
+        bulkImportBtn.textContent = "Checking duplicates...";
+        if (bulkStatusEl) {
+            bulkStatusEl.style.color = "#64748b";
+            bulkStatusEl.textContent = "Checking existing links in database...";
+        }
+
+        try {
+            // Fetch existing URLs so no duplicate resource is ever created
+            const existingSnap = await getDocs(collection(db, "academic_resources"));
+            const existingUrls = new Set();
+            existingSnap.forEach((d) => {
+                const u = d.data().fileUrl;
+                if (typeof u === "string" && u.trim()) existingUrls.add(u.trim());
+            });
+
+            const validItems = [];
+            let skippedDuplicates = 0;
+            let skippedInvalid = 0;
+            const seenInBatch = new Set();
+
+            for (const item of items) {
+                if (!item || typeof item !== "object") {
+                    skippedInvalid++;
+                    continue;
+                }
+
+                const title = String(item.title || "").trim();
+                const subject = String(item.subject || title).trim();
+                const fileUrl = String(item.fileUrl || "").trim();
+                const description = String(item.description || "").trim();
+
+                if (title.length < 3 || !isValidHttpsUrl(fileUrl)) {
+                    skippedInvalid++;
+                    continue;
+                }
+                if (existingUrls.has(fileUrl) || seenInBatch.has(fileUrl)) {
+                    skippedDuplicates++;
+                    continue;
+                }
+
+                seenInBatch.add(fileUrl);
+                validItems.push({ title, subject, fileUrl, description });
+            }
+
+            if (validItems.length === 0) {
+                const msg = `Koi naya valid PDF nahi mila (Duplicates: ${skippedDuplicates}, Invalid: ${skippedInvalid}).`;
+                if (bulkStatusEl) {
+                    bulkStatusEl.style.color = "#d97706";
+                    bulkStatusEl.textContent = msg;
+                }
+                showToast(msg, "info");
+                return;
+            }
+
+            // Firestore batch limit is 500 writes — commit in safe chunks of 400
+            const CHUNK_SIZE = 400;
+            let importedCount = 0;
+
+            for (let i = 0; i < validItems.length; i += CHUNK_SIZE) {
+                const chunk = validItems.slice(i, i + CHUNK_SIZE);
+                const batch = writeBatch(db);
+
+                chunk.forEach((item) => {
+                    const newRef = doc(collection(db, "academic_resources"));
+                    batch.set(newRef, {
+                        title: item.title.slice(0, 120),
+                        subject: item.subject.slice(0, 80),
+                        university,
+                        category,
+                        branch,
+                        semester,
+                        fileUrl: item.fileUrl,
+                        description: item.description.slice(0, 240),
+                        uploadType: "link",
+                        fileName: "",
+                        fileSize: 0,
+                        cloudinaryPublicId: "",
+                        cloudinaryResourceType: "",
+                        authorId: user.uid,
+                        upvotes: 0,
+                        upvotedBy: [],
+                        createdAt: serverTimestamp()
+                    });
+                });
+
+                bulkImportBtn.textContent = `Importing ${importedCount + chunk.length}/${validItems.length}...`;
+                await batch.commit();
+                importedCount += chunk.length;
+            }
+
+            const summary = `✅ Imported ${importedCount} PDFs into ${branch} (${semester})! Skipped: ${skippedDuplicates} duplicates, ${skippedInvalid} invalid.`;
+            if (bulkStatusEl) {
+                bulkStatusEl.style.color = "#16a34a";
+                bulkStatusEl.textContent = summary;
+            }
+            bulkJsonEl.value = "";
+            showToast(`Imported ${importedCount} PDFs successfully!`, "success");
+            loadStats(); // Refresh top KPI counter
+        } catch (error) {
+            console.error("Bulk import error:", error);
+            if (bulkStatusEl) {
+                bulkStatusEl.style.color = "#dc2626";
+                bulkStatusEl.textContent = "❌ Import failed: " + error.message;
+            }
+            showToast("Import failed: " + error.message, "error");
+        } finally {
+            bulkImportBtn.disabled = false;
+            if (bulkClearBtn) bulkClearBtn.disabled = false;
+            bulkImportBtn.textContent = origLabel;
         }
     });
 }

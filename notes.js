@@ -35,8 +35,10 @@ const CLOUDINARY_CLOUD_NAME = "c7hts2qe";
 const CLOUDINARY_UPLOAD_PRESET = "campussocial_notes";
 const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`;
 const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB limit
+const MAX_BRANDING_BYTES = 9.5 * 1024 * 1024; // 9.5 MB cap before stamping
 const UPLOAD_TIMEOUT_MS = 120000; // 2 minutes for slow networks
 const UPLOAD_COOLDOWN_MS = 30000; // 30 sec anti-spam cooldown
+const PDF_LIB_CDN = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
 
 const ADMIN_EMAILS = [
     "sanidhyapethe@gmail.com",
@@ -57,6 +59,7 @@ let uploadMode = "direct"; // "direct" | "link"
 let selectedPdfFile = null;
 let isUploading = false;
 let toastTimer = null;
+let pdfLibLoadPromise = null;
 
 // Cache both resolved user data and in-flight promises to avoid duplicate reads
 const userCache = new Map();
@@ -332,6 +335,148 @@ function updateProgressUI(statusText, percent) {
     progressStatus.textContent = statusText;
     progressPct.textContent = `${clamped}%`;
     progressBar.style.width = `${clamped}%`;
+}
+
+// --- Lazy-Load pdf-lib & Auto-Stamp "CampusSocial.in" Footer ---
+function loadPdfLib() {
+    if (window.PDFLib) return Promise.resolve(window.PDFLib);
+    if (pdfLibLoadPromise) return pdfLibLoadPromise;
+
+    pdfLibLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = PDF_LIB_CDN;
+        script.async = true;
+        script.onload = () => {
+            if (window.PDFLib) resolve(window.PDFLib);
+            else reject(new Error("PDFLib failed to initialize."));
+        };
+        script.onerror = () => {
+            pdfLibLoadPromise = null;
+            reject(new Error("Could not load PDF branding library."));
+        };
+        document.head.appendChild(script);
+    });
+
+    return pdfLibLoadPromise;
+}
+
+async function brandPdfWithCampusSocial(file, onStatus) {
+    if (!isPdfFile(file) || file.size > MAX_BRANDING_BYTES) {
+        return file;
+    }
+
+    try {
+        if (typeof onStatus === "function") onStatus("Adding CampusSocial.in footer...");
+
+        const { PDFDocument, StandardFonts, rgb } = await loadPdfLib();
+        const arrayBuffer = await file.arrayBuffer();
+        const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+
+        // Skip encrypted PDFs so protected files are never corrupted
+        if (pdfDoc.isEncrypted) {
+            return file;
+        }
+
+        const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+        const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+        const prefix = "Shared via ";
+        const brand = "CampusSocial.in";
+        const suffix = "  •  Free Notes, PYQs & Bunk Calc";
+
+        const pages = pdfDoc.getPages();
+
+        for (const page of pages) {
+            const rot = page.getRotation ? page.getRotation() : { angle: 0 };
+            const angle = (((rot.angle || 0) % 360) + 360) % 360;
+            if (angle !== 0) continue;
+
+            const box = page.getCropBox() || page.getMediaBox();
+            const fontSize = Math.max(7.5, Math.min(9.5, box.width * 0.0155));
+
+            const wPrefix = fontRegular.widthOfTextAtSize(prefix, fontSize);
+            const wBrand = fontBold.widthOfTextAtSize(brand, fontSize);
+            const wSuffix = fontRegular.widthOfTextAtSize(suffix, fontSize);
+            const totalTextWidth = wPrefix + wBrand + wSuffix;
+
+            const useShort = totalTextWidth > box.width - 28;
+            const finalWidth = useShort ? wBrand : totalTextWidth;
+
+            const padX = 8;
+            const padY = 3.5;
+            const pillHeight = fontSize + padY * 2;
+            const pillWidth = finalWidth + padX * 2;
+
+            const pillX = box.x + (box.width - pillWidth) / 2;
+            const pillY = box.y + 6;
+            const textX = pillX + padX;
+            const textY = pillY + padY + 1;
+
+            // Subtle white strip so footer stays crisp over scanned notes
+            page.drawRectangle({
+                x: pillX,
+                y: pillY,
+                width: pillWidth,
+                height: pillHeight,
+                color: rgb(1, 1, 1),
+                opacity: 0.92,
+                borderColor: rgb(0.85, 0.9, 0.98),
+                borderWidth: 0.6
+            });
+
+            if (useShort) {
+                page.drawText(brand, {
+                    x: textX,
+                    y: textY,
+                    size: fontSize,
+                    font: fontBold,
+                    color: rgb(0.145, 0.388, 0.922) // #2563eb
+                });
+            } else {
+                page.drawText(prefix, {
+                    x: textX,
+                    y: textY,
+                    size: fontSize,
+                    font: fontRegular,
+                    color: rgb(0.39, 0.45, 0.55)
+                });
+                page.drawText(brand, {
+                    x: textX + wPrefix,
+                    y: textY,
+                    size: fontSize,
+                    font: fontBold,
+                    color: rgb(0.145, 0.388, 0.922) // #2563eb
+                });
+                page.drawText(suffix, {
+                    x: textX + wPrefix + wBrand,
+                    y: textY,
+                    size: fontSize,
+                    font: fontRegular,
+                    color: rgb(0.39, 0.45, 0.55)
+                });
+            }
+        }
+
+        pdfDoc.setCreator("CampusSocial.in");
+        pdfDoc.setProducer("CampusSocial.in Academic Hub");
+
+        const brandedBytes = await pdfDoc.save({ useObjectStreams: true });
+
+        // Keep strictly under Cloudinary's 10 MB free raw upload cap
+        if (brandedBytes.byteLength > MAX_PDF_BYTES) {
+            return file;
+        }
+
+        const baseName = (file.name || "notes.pdf").replace(/\.pdf$/i, "");
+        const finalName = /_campussocial$/i.test(baseName)
+            ? `${baseName}.pdf`
+            : `${baseName}_CampusSocial.pdf`;
+
+        return new File([brandedBytes], finalName, { type: "application/pdf" });
+    } catch (err) {
+        console.warn("[PDF Branding] Skipped, uploading original PDF:", err);
+        return file;
+    }
 }
 
 // --- Cloudinary Direct Upload (XHR for Live Progress) ---
@@ -617,7 +762,7 @@ resetFiltersBtn.addEventListener("click", () => {
     renderFilteredResources();
 });
 
-// --- Upload Form Submission (Hybrid: Direct PDF or External Link) ---
+// --- Upload Form Submission (Hybrid: Direct Branded PDF or External Link) ---
 uploadForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!currentUser || isUploading) return;
@@ -670,11 +815,18 @@ uploadForm.addEventListener("submit", async (e) => {
         };
 
         if (uploadMode === "direct") {
-            submitBtn.textContent = "Uploading PDF...";
-            updateProgressUI("Uploading PDF...", 0);
+            submitBtn.textContent = "Preparing PDF...";
+            updateProgressUI("Preparing PDF...", 5);
 
-            uploadedAsset = await uploadPdfToCloudinary(selectedPdfFile, (loaded, total) => {
-                const pct = (loaded / total) * 100;
+            const fileToUpload = await brandPdfWithCampusSocial(selectedPdfFile, (statusText) => {
+                updateProgressUI(statusText, 10);
+            });
+
+            submitBtn.textContent = "Uploading PDF...";
+            updateProgressUI("Uploading PDF...", 12);
+
+            uploadedAsset = await uploadPdfToCloudinary(fileToUpload, (loaded, total) => {
+                const pct = 12 + (loaded / total) * 83; // Smoothly scales 12% -> 95%
                 updateProgressUI(
                     `Uploading (${formatFileSize(loaded)} / ${formatFileSize(total)})`,
                     pct
@@ -684,7 +836,7 @@ uploadForm.addEventListener("submit", async (e) => {
             finalFileUrl = uploadedAsset.url;
             uploadMetadata = {
                 uploadType: "cloudinary",
-                fileName: selectedPdfFile.name,
+                fileName: fileToUpload.name,
                 fileSize: uploadedAsset.bytes,
                 cloudinaryPublicId: uploadedAsset.publicId,
                 cloudinaryResourceType: uploadedAsset.resourceType
